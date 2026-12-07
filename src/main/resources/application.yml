@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: goodtime-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/goodtime_db}
+    username: ${DB_USER:goodtime}
+    password: ${DB_PASSWORD:goodtime_pass}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+goodtime:
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
+  secure-cookie: ${SECURE_COOKIE:false}

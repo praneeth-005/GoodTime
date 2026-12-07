@@ -1,0 +1,51 @@
+package com.goodtime.backend.config;
+
+import com.goodtime.backend.domain.Visitor;
+import com.goodtime.backend.service.VisitorService;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Arrays;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+public class VisitorFilter extends OncePerRequestFilter {
+    public static final String HEADER = "X-Visitor-Id";
+    public static final String ATTRIBUTE = "goodtimeVisitor";
+    private static final String COOKIE = "gt_visitor_id";
+    private final VisitorService sessions;
+    private final boolean secure;
+
+    public VisitorFilter(VisitorService sessions, @Value("${goodtime.secure-cookie}") boolean secure) {
+        this.sessions = sessions;
+        this.secure = secure;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return !path.startsWith("/api/v1/") || "OPTIONS".equals(request.getMethod());
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String cookie = request.getCookies() == null ? null : Arrays.stream(request.getCookies())
+                .filter(item -> COOKIE.equals(item.getName())).map(Cookie::getValue).findFirst().orElse(null);
+        String header = request.getHeader(HEADER);
+        Visitor visitor = sessions.session(header == null || header.isBlank() ? cookie : header);
+        request.setAttribute(ATTRIBUTE, visitor);
+        response.setHeader(HEADER, visitor.token());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
+        if (!visitor.token().equals(cookie)) {
+            response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(COOKIE, visitor.token())
+                    .httpOnly(true).secure(secure || request.isSecure()).sameSite("Lax")
+                    .path("/api/v1").maxAge(Duration.ofDays(365)).build().toString());
+        }
+        chain.doFilter(request, response);
+    }
+}

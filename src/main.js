@@ -1,0 +1,716 @@
+import {
+  createIcons, ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
+  Clock3, Info, LocateFixed, MapPin, Plus, Settings, Sun, Moon, Trash2, X,
+} from 'lucide';
+import { api } from './api.js';
+import { acceptedAccuracy, accuracyLabel, findDevicePosition, normalizeTimeZone } from './location.js';
+import { localDate, rules, shiftMonth, timeLabel, validDate } from './data.js';
+import { landingHeader, landingView } from './landing.js';
+import {
+  alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
+  icon, locationControls, panchangCard, previewView, profilesView, range, wizardView,
+} from './views.js';
+import './style.css';
+
+const icons = { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
+  Clock3, Info, LocateFixed, MapPin, Plus, Settings, Sun, Moon, Trash2, X };
+const app = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+app.innerHTML = `<div class="single-page"><div class="spa-top">${landingHeader(brand)}</div>
+  <div id="notice" class="notice"></div><main id="main" tabindex="-1"></main>
+  <footer class="workspace landing-footer">Goodtime.today · Daily Panchang and Muhurat</footer></div>`;
+const main = document.querySelector('#main');
+const notice = document.querySelector('#notice');
+const drafts = new Map();
+let session, metadata, failure, viewData, wizard, lookup, locationEditor, selectedProfileId, calendarMonth, calendarDate;
+let previewDay, previewController, viewController, restoreFocus;
+let filter = '';
+let saveMessage = '';
+let loading = false;
+let starting = true;
+let mutating = false;
+let locationPending = false;
+let visibleHash;
+let clock = '12';
+try { if (localStorage.getItem('goodtime-clock-format') === '24') clock = '24'; } catch { /* Display preference is optional. */ }
+
+const paintIcons = () => createIcons({ icons, attrs: { 'stroke-width': 1.7 } });
+const activeProfile = () => session?.profiles.find(profile => profile.id === session.activeProfileId);
+const profileToEdit = () => session?.profiles.find(profile => profile.id === selectedProfileId) || activeProfile();
+const draftOf = profile => {
+  if (!drafts.has(profile.id)) drafts.set(profile.id, { ...profile, tradition: profile.traditionOverride ? profile.tradition : 'AUTO' });
+  return drafts.get(profile.id);
+};
+
+function route() {
+  const [view, value] = location.hash.slice(1).split('/');
+  if (['day', 'panchang'].includes(view) && validDate(value)) return { view, date: value, page: 1 };
+  if (view === 'timeline' && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 3660) {
+    return { view: 'today', page: Number(value) };
+  }
+  if (view === 'tomorrow') return { view: 'today', page: 2 };
+  if (view === 'settings') return { view: 'profiles' };
+  return { view: ['today', 'calendar', 'profiles', 'guide', 'onboarding'].includes(view) ? view : 'home', page: 1 };
+}
+
+function report(error, retry = null) {
+  failure = { message: error.message || String(error), retry };
+  const markup = alertView(failure.message, Boolean(retry));
+  notice.innerHTML = markup;
+  if (dialog.open) dialog.querySelector('[data-dialog-notice]').innerHTML = markup;
+  paintIcons();
+}
+
+function clearError() {
+  failure = null;
+  notice.replaceChildren();
+  dialog.querySelector('[data-dialog-notice]')?.replaceChildren();
+}
+
+function render() {
+  const { view } = route();
+  const profile = activeProfile();
+  const waiting = starting || loading;
+  const progress = '<p class="loading-message" role="status">Loading from Goodtime…</p>';
+  let content = '';
+  if (view === 'home') {
+    main.innerHTML = `<div class="landing">${landingView(viewData?.now, clock,
+      waiting ? 'Loading live timings…' : failure && !viewData ? 'Live timings unavailable' : '')}</div>`;
+  } else {
+    if (starting) content = progress;
+    else if (view === 'onboarding' && wizard && metadata && session) content = wizardView(wizard, metadata, mutating, clock);
+    else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>Goodtime Guide</h2>${colorGuide(metadata.colors)}</section>`;
+    else if (!session) content = '<p class="loading-message">Your Goodtime session is unavailable.</p>';
+    else if (!profile) content = emptyView();
+    else if (view === 'profiles' && metadata) {
+      const edited = profileToEdit();
+      content = profilesView(session, edited, draftOf(edited), metadata, clock, previewView(previewDay, edited.timezone, clock), mutating, saveMessage);
+    } else if (loading) content = progress;
+    else if (view === 'calendar' && viewData?.calendar) content = calendarView(viewData.calendar, calendarDate, clock);
+    else if (view === 'panchang' && viewData?.day) {
+      content = `${panchangCard(viewData.day, profile.timezone, clock, true)}
+        <a class="button soft panchang-back" href="#day/${viewData.day.panchang.date}">View time slots ${icon('arrow-right')}</a>`;
+    } else if (viewData?.day) {
+      content = dashboard({ ...viewData, profile, session, stars: metadata.stars, clock, filter });
+    } else content = '<p class="loading-message">Live data is unavailable.</p>';
+    main.innerHTML = view === 'onboarding' ? content : `<div class="workspace">${content}</div>`;
+  }
+  const activeLink = ({ day: 'today', panchang: 'today' })[view] || view;
+  document.querySelectorAll('.landing-header nav a').forEach(link => {
+    if (link.hash === `#${activeLink}`) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  paintIcons();
+  tick(false);
+}
+
+async function boot() {
+  starting = true;
+  clearError();
+  render();
+  try {
+    session = await api('/profiles');
+    const [languages, stars, traditions, colors] = await Promise.all([
+      api('/meta/languages'), api('/meta/nakshatras'), api('/meta/traditions'), api('/meta/color-guide'),
+    ]);
+    metadata = { languages, stars, traditions, colors };
+  } catch (error) {
+    session = null;
+    report(error, boot);
+  } finally {
+    starting = false;
+  }
+  await loadView();
+}
+
+async function loadView() {
+  viewController?.abort();
+  const controller = new AbortController();
+  viewController = controller;
+  const { view, date, page } = route();
+  const profile = activeProfile();
+  viewData = null;
+  if (view === 'onboarding' && !wizard && metadata) initWizard();
+  loading = Boolean(profile && ['home', 'today', 'day', 'panchang', 'calendar'].includes(view));
+  render();
+  if (!loading) return;
+  const query = { profileId: profile.id };
+  try {
+    if (view === 'calendar') {
+      const currentMonth = localDate(profile.timezone).slice(0, 7);
+      calendarMonth ||= currentMonth;
+      if (!calendarDate && calendarMonth === currentMonth) calendarDate = localDate(profile.timezone);
+      const [year, month] = calendarMonth.split('-');
+      const response = await api(`/calendar/${year}/${month}`, { query, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      viewData = { calendar: response };
+    } else {
+      const now = await api('/muhurat/now', { query, signal: controller.signal });
+      const checkedAt = performance.now();
+      if (view === 'home') {
+        if (!controller.signal.aborted) viewData = { now, checkedAt };
+      } else {
+        const timeline = await api('/muhurat/timeline', {
+          query: { ...query, startDate: date || now.date, days: 1, page }, signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          viewData = { now, checkedAt, day: timeline.timeline[0], page, hasMore: Boolean(timeline.nextStartDate) };
+        }
+      }
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) report(error, () => { clearError(); return loadView(); });
+  } finally {
+    if (!controller.signal.aborted) { loading = false; render(); }
+  }
+}
+
+function navigate() {
+  visibleHash = location.hash;
+  const { view } = route();
+  if (view !== 'onboarding') {
+    wizard?.reading?.abort();
+    wizard?.citySearch?.abort();
+    wizard = null;
+    lookup?.controller.abort();
+    lookup = null;
+  }
+  if (locationEditor && dialog.open) {
+    locationEditor.reading?.abort();
+    locationEditor.citySearch?.abort();
+    dialog.close();
+  }
+  filter = '';
+  saveMessage = '';
+  clearPreview();
+  if (session && metadata) clearError();
+  void loadView();
+  main.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function openView(hash) {
+  if (location.hash !== hash) history.pushState(null, '', hash);
+  navigate();
+}
+
+function tick(allowRefresh = true) {
+  if (!viewData?.now) return;
+  const { now, checkedAt, day } = viewData;
+  const moment = Date.parse(now.now) + performance.now() - checkedAt;
+  const remainingMs = now.remainingMinutes == null ? null : now.remainingMinutes * 60_000 - (performance.now() - checkedAt);
+  if (allowRefresh && (remainingMs !== null && remainingMs <= 0
+        || now.nextTransitionAt && moment >= Date.parse(now.nextTransitionAt)
+        || localDate(now.location.timezone, new Date(moment)) !== now.date)) {
+    void loadView();
+    return;
+  }
+  const zone = now.location.timezone;
+  main.querySelectorAll('[data-live-clock]').forEach(node => {
+    node.textContent = timeLabel(moment, zone, clock, false, true);
+  });
+  if (remainingMs !== null) {
+    const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
+    main.querySelectorAll('[data-countdown]').forEach(node => {
+      node.textContent = `· ${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s remaining`;
+    });
+  }
+  const progress = main.querySelector('[data-live-progress]');
+  if (progress && now.current && day?.panchang.date === now.date) {
+    const start = Date.parse(now.current.from);
+    const end = Date.parse(now.current.to);
+    progress.style.width = `${Math.min(100, Math.max(0, (moment - start) * 100 / (end - start)))}%`;
+  }
+}
+
+function baseLocationDraft() {
+  return { manual: { lat: '', lng: '', tz: normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone), label: '' },
+    denied: false, message: '', manualOpen: false, location: null, locationRequest: null,
+    approximate: null, accuracy: null, cityQuery: '', cityResults: null };
+}
+
+function initWizard() {
+  wizard = { ...baseLocationDraft(), step: 1, profileName: '', languageCode: metadata.languages[0].code,
+    day: '', month: '', year: '', birthWindow: 'unknown', windows: [] };
+}
+
+function wizardDate(person) {
+  return [person.year, person.month.padStart(2, '0'), person.day.padStart(2, '0')].join('-');
+}
+
+function birthLookup(person, force = false) {
+  const dob = wizardDate(person);
+  if (!person.location || !validDate(dob)) {
+    lookup?.controller.abort();
+    lookup = null;
+    return null;
+  }
+  const { latitude: lat, longitude: lng, timezone: tz } = person.location;
+  const key = JSON.stringify([dob, lat, lng, tz]);
+  if (!force && lookup?.key === key) return lookup.promise;
+  lookup?.controller.abort();
+  const controller = new AbortController();
+  const promise = api('/panchang/nakshatra-windows', { query: { dob, lat, lng, tz }, signal: controller.signal })
+    .catch(error => {
+      if (!controller.signal.aborted && wizard === person) report(error, () => { clearError(); return birthLookup(person, true); });
+      return null;
+    });
+  lookup = { key, promise, controller };
+  return promise;
+}
+
+function showDialog(title, markup) {
+  restoreFocus = document.activeElement;
+  dialog.innerHTML = `<div class="spread dialog-title"><h2 id="dialog-title">${title}</h2>
+    <button class="icon-button" type="button" data-action="close-dialog" aria-label="Close">${icon('x')}</button></div><div data-dialog-notice></div>${markup}`;
+  dialog.setAttribute('aria-labelledby', 'dialog-title');
+  dialog.showModal();
+  paintIcons();
+}
+
+function locationPanel() {
+  return `<div data-location-editor>${locationControls(locationEditor)}</div>`;
+}
+
+function updateLocationControls(state) {
+  const wrapper = locationEditor === state ? dialog.querySelector('[data-location-editor]') : main.querySelector('.location-controls');
+  if (!wrapper) return;
+  if (locationEditor === state) wrapper.innerHTML = locationControls(state);
+  else wrapper.outerHTML = locationControls(state);
+  paintIcons();
+}
+
+function locationIsOpen(state) {
+  return wizard === state && route().view === 'onboarding' || locationEditor === state && dialog.open;
+}
+
+function editLocation(profile, live = false) {
+  locationEditor = { ...baseLocationDraft(), profile };
+  showDialog('Set Your Location', locationPanel());
+  if (live) requestLocation(locationEditor);
+}
+
+function cancelLocationReading(state) {
+  if (!state?.reading) return;
+  state.reading.abort();
+  state.reading = null;
+  if (state.message === 'Finding your location…') state.message = '';
+  const scope = state === locationEditor ? dialog : main;
+  const status = scope.querySelector('#geo-status');
+  if (status) status.textContent = state.message;
+  const liveBtn = scope.querySelector('[data-action="live-location"]');
+  if (liveBtn) liveBtn.disabled = false;
+}
+
+async function requestLocation(state) {
+  if (locationPending || state.reading) return;
+  clearError();
+  state.message = 'Finding your location…';
+  state.denied = false;
+  state.approximate = null;
+  const reading = new AbortController();
+  state.reading = reading;
+  updateLocationControls(state);
+  const scope = state === wizard ? main : dialog;
+  scope.querySelector('[data-action="live-location"]').disabled = true;
+  let coords;
+  try {
+    coords = await findDevicePosition(reading.signal);
+  } catch (error) {
+    if (!locationIsOpen(state) || error.name === 'AbortError') return;
+    state.denied = error.code === 1;
+    state.message = state.denied
+      ? 'Location permission was denied. Search for your city, enter coordinates, or choose the India fallback.'
+      : error.message || 'Your location could not be determined. Try again or search for your city.';
+  } finally {
+    if (state.reading === reading) state.reading = null;
+    if (!reading.signal.aborted && !locationPending && locationIsOpen(state)) updateLocationControls(state);
+  }
+  if (coords && !reading.signal.aborted && locationIsOpen(state)) {
+    const request = { lat: coords.latitude, lng: coords.longitude, tz: normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) };
+    if (coords.accuracy <= acceptedAccuracy) {
+      state.message = '';
+      await resolveLocation(state, request, coords.accuracy);
+    } else {
+      state.approximate = { request, accuracy: coords.accuracy };
+      state.message = `This reading is accurate to about ±${accuracyLabel(coords.accuracy)}. Choose Use Anyway or search for your city.`;
+      updateLocationControls(state);
+    }
+  }
+}
+
+function searchCities(state, query) {
+  cancelLocationReading(state);
+  state.citySearch?.abort();
+  state.cityQuery = query;
+  state.cityError = '';
+  state.cityResults = null;
+  state.citySearching = query.trim().length >= 2;
+  const container = () => (state === locationEditor ? dialog : main).querySelector('[data-city-results]');
+  const update = () => {
+    const results = container();
+    if (locationIsOpen(state) && results) results.innerHTML = citySearchResults(state);
+  };
+  update();
+  if (!state.citySearching) return;
+  const controller = new AbortController();
+  state.citySearch = controller;
+  const pending = setTimeout(async () => {
+    try {
+      const results = await api('/location/search', { query: { q: query.trim() }, signal: controller.signal });
+      if (!controller.signal.aborted) state.cityResults = results;
+    } catch (error) {
+      if (!controller.signal.aborted) state.cityError = error.message;
+    } finally {
+      if (!controller.signal.aborted) {
+        state.citySearching = false;
+        update();
+      }
+    }
+  }, 250);
+  controller.signal.addEventListener('abort', () => clearTimeout(pending), { once: true });
+}
+
+async function resolveLocation(state, request, accuracy = null) {
+  if (locationPending || !locationIsOpen(state)) return;
+  state.reading?.abort();
+  locationPending = true;
+  clearError();
+  const scope = state === wizard ? main : dialog;
+  scope.querySelectorAll('.location-controls button').forEach(control => { control.disabled = true; });
+  try {
+    const resolved = await api('/location/resolve', { method: 'POST', body: request });
+    if (!locationIsOpen(state)) return;
+    if (state === wizard) {
+      wizard.location = resolved;
+      wizard.locationRequest = request;
+      wizard.accuracy = accuracy;
+      wizard.approximate = null;
+      wizard.birthWindow = 'unknown';
+      wizard.message = '';
+      wizard.citySearch?.abort();
+      wizard.cityQuery = '';
+      wizard.cityResults = null;
+      wizard.citySearching = false;
+      void birthLookup(wizard);
+    } else {
+      await api(`/profiles/${state.profile.id}`, { method: 'PUT', body: profilePayload(state.profile, request) });
+      if (locationEditor === state && dialog.open) dialog.close();
+      await refreshSession();
+    }
+  } catch (error) {
+    if (locationIsOpen(state)) report(error, () => resolveLocation(state, request, accuracy));
+  } finally {
+    locationPending = false;
+    if (locationIsOpen(state)) updateLocationControls(state);
+  }
+}
+
+function profilePayload(profile, location) {
+  const { profileName, languageCode, dob, birthNakshatra, showYoga, showKarana, showGulika, rahuRule, yamaRule, gulikaRule } = profile;
+  return { profileName, languageCode, dob, birthNakshatra, showYoga, showKarana, showGulika, rahuRule, yamaRule, gulikaRule, location };
+}
+
+async function refreshSession(destination) {
+  clearError();
+  try {
+    const previousId = session.activeProfileId;
+    const previousZone = activeProfile()?.timezone;
+    session = await api('/profiles');
+    if (previousId !== session.activeProfileId || previousZone !== activeProfile()?.timezone) calendarDate = calendarMonth = undefined;
+    if (destination) openView(destination);
+    else await loadView();
+  } catch (error) {
+    viewData = null;
+    report(error, () => refreshSession(destination));
+    render();
+  }
+}
+
+async function writeProfile(operation, after, retry) {
+  if (mutating) return;
+  mutating = true;
+  clearError();
+  try {
+    await operation();
+  } catch (error) {
+    report(error, retry);
+    return;
+  } finally {
+    mutating = false;
+  }
+  await after();
+}
+
+async function submitWizard() {
+  if (mutating || locationPending || !wizard || wizard.reading) return;
+  const person = wizard;
+  clearError();
+  if (wizard.step === 1) {
+    if (!person.profileName.trim() || !validDate(wizardDate(person)) || !person.location) {
+      report(new Error('Enter a name, a valid birth date, and a location before continuing.'), null);
+      return;
+    }
+    mutating = true;
+    render();
+    const result = await birthLookup(person);
+    mutating = false;
+    if (wizard !== person) return;
+    if (result) {
+      wizard.dob = result.dob;
+      wizard.windows = result.windows;
+      wizard.step = 2;
+    }
+    render();
+  } else if (wizard.step === 2) {
+    wizard.step = 3;
+    render();
+  } else {
+    const birthNakshatra = wizard.birthWindow === 'unknown' ? 'UNKNOWN' : wizard.windows[Number(wizard.birthWindow)].nakshatra;
+    const body = { profileName: person.profileName.trim(), languageCode: person.languageCode, dob: person.dob,
+      birthNakshatra, location: person.locationRequest, showGulika: true, activate: true };
+    await writeProfile(() => api('/profiles', { method: 'POST', body }), async () => {
+      if (wizard === person) wizard = null;
+      selectedProfileId = undefined;
+      await refreshSession('#today');
+    }, submitWizard);
+  }
+}
+
+function clearPreview() {
+  previewController?.abort();
+  previewDay = null;
+}
+
+async function requestPreview() {
+  if (route().view !== 'profiles') return;
+  clearPreview();
+  const controller = new AbortController();
+  previewController = controller;
+  const profile = profileToEdit();
+  const draft = draftOf(profile);
+  const container = document.querySelector('#rule-preview');
+  container.innerHTML = '<p class="feedback" role="status">Recalculating live preview…</p>';
+  try {
+    const result = await api('/muhurat/timeline/preview', { method: 'POST', signal: controller.signal,
+      body: { startDate: localDate(profile.timezone), days: 1, profileId: profile.id, birthNakshatra: draft.birthNakshatra,
+        location: { tradition: draft.tradition }, rules: Object.fromEntries(rules.map(([field, key]) => [key, draft[field]])) } });
+    if (!controller.signal.aborted) {
+      previewDay = result.timeline[0];
+      document.querySelector('#rule-preview').innerHTML = previewView(previewDay, profile.timezone, clock);
+      paintIcons();
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      document.querySelector('#rule-preview').replaceChildren();
+      report(error, requestPreview);
+    }
+  }
+}
+
+function saveSettings() {
+  const profile = profileToEdit();
+  const draft = draftOf(profile);
+  const body = profilePayload(draft, { tradition: draft.tradition });
+  saveMessage = '';
+  return writeProfile(() => api(`/profiles/${profile.id}`, { method: 'PUT', body }), async () => {
+    drafts.delete(profile.id);
+    saveMessage = 'Settings saved.';
+    await refreshSession();
+    if (!failure && route().view === 'profiles') await requestPreview();
+  }, saveSettings);
+}
+
+function activate(id) {
+  if (id === session.activeProfileId) return;
+  return writeProfile(() => api(`/profiles/${id}/activate`, { method: 'POST' }), async () => {
+    selectedProfileId = id;
+    await refreshSession();
+  }, () => activate(id));
+}
+
+function confirmRemoval(id) {
+  const profile = session?.profiles.find(entry => entry.id === id);
+  if (!profile || mutating) return;
+  const consequence = id === session.activeProfileId
+    ? session.profiles.length > 1 ? ' Another saved profile will become active.' : ' You can set up a new profile afterward.'
+    : '';
+  showDialog('Remove profile?', `<p><strong>${esc(profile.profileName)}</strong> and its saved settings will be permanently removed.${consequence}</p>
+    <div class="profile-tools">
+      <button type="button" class="button soft" data-action="close-dialog" autofocus>Cancel</button>
+      <button type="button" class="button danger" data-confirm-removal="${id}">Remove profile</button>
+    </div>`);
+}
+
+async function deleteProfile(id) {
+  if (mutating) return;
+  const confirm = dialog.querySelector('[data-confirm-removal]');
+  if (confirm) confirm.disabled = true;
+  try {
+    await writeProfile(() => api(`/profiles/${id}`, { method: 'DELETE' }), async () => {
+      if (dialog.open) dialog.close();
+      drafts.delete(id);
+      if (selectedProfileId === id) selectedProfileId = undefined;
+      clearPreview();
+      await refreshSession();
+      main.focus({ preventScroll: true });
+    }, () => deleteProfile(id));
+  } finally {
+    if (confirm) confirm.disabled = false;
+  }
+}
+
+function locationAction(action, state) {
+  if (!state) return;
+  if (action === 'live-location') return requestLocation(state);
+  if (action === 'approximate-location') {
+    const approximate = state.approximate;
+    if (approximate) return resolveLocation(state, approximate.request, approximate.accuracy);
+    return;
+  }
+  if (action === 'fallback-location') {
+    if (state.denied) return resolveLocation(state, { denied: true });
+    return;
+  }
+  const { lat, lng, tz, label } = state.manual;
+  if (!lat.trim() || !lng.trim() || !tz.trim()) {
+    report(new Error('Enter latitude, longitude, and an IANA time zone.'), null);
+    return;
+  }
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    report(new Error('Latitude must be between -90 and 90, and longitude must be between -180 and 180.'), null);
+    return;
+  }
+  return resolveLocation(state, { lat: latitude, lng: longitude, tz: normalizeTimeZone(tz.trim()), label: label.trim() || undefined });
+}
+
+document.addEventListener('click', event => {
+  if (event.target.closest('.skip')) { event.preventDefault(); main.focus(); return; }
+  const link = event.target.closest('a[href^="#"]');
+  if (link && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    openView(link.hash);
+    return;
+  }
+  const control = event.target.closest('button');
+  if (!control) return;
+  const { action, edit, date, slot, remove, confirmRemoval: confirmedId, cityChoice } = control.dataset;
+  if (edit) {
+    selectedProfileId = edit;
+    clearPreview();
+    clearError();
+    render();
+  } else if (date) {
+    calendarDate = date;
+    render();
+  } else if (slot !== undefined) {
+    const fromPreview = Boolean(control.closest('#rule-preview'));
+    const current = (fromPreview ? previewDay : viewData?.day)?.slots[Number(slot)];
+    const profile = fromPreview ? profileToEdit() : activeProfile();
+    if (current && profile) showDialog('Time slot', `<div class="window-dialog">${badge(current.status)}
+      <strong>${range(current.from, current.to, profile.timezone, clock)}</strong><p>${esc(current.explanation)}</p></div>`);
+  }
+  if (action === 'retry') { const retry = failure?.retry; clearError(); void retry?.(); }
+  if (action === 'close-dialog') dialog.close();
+  if (action === 'refresh-location') editLocation(activeProfile());
+  if (action === 'edit-location') editLocation(profileToEdit());
+  if (['live-location', 'approximate-location', 'fallback-location', 'manual-location'].includes(action)) {
+    void locationAction(action, dialog.open ? locationEditor : wizard);
+  }
+  if (cityChoice !== undefined || action === 'retry-city') {
+    const state = dialog.open ? locationEditor : wizard;
+    if (state && action === 'retry-city') searchCities(state, state.cityQuery);
+    const city = state?.cityResults?.[Number(cityChoice)];
+    if (city) void resolveLocation(state, { lat: city.latitude, lng: city.longitude, tz: city.timezone, label: city.label });
+  }
+  if (action === 'wizard-back' && !mutating) { wizard.step--; clearError(); render(); }
+  if (action === 'previous-month' || action === 'next-month') {
+    const next = shiftMonth(calendarMonth, action === 'previous-month' ? -1 : 1);
+    if (validDate(next + '-01')) {
+      calendarMonth = next;
+      calendarDate = undefined;
+      clearError();
+      void loadView();
+    }
+  }
+  if (action === 'activate') void activate(profileToEdit().id);
+  if (remove || action === 'delete-profile') confirmRemoval(remove || profileToEdit().id);
+  if (confirmedId) void deleteProfile(confirmedId);
+});
+
+document.addEventListener('input', event => {
+  const field = event.target;
+  const input = field.name;
+  if (field.hasAttribute('data-city-query')) {
+    const state = dialog.open ? locationEditor : wizard;
+    if (state) searchCities(state, field.value);
+  } else if (field.closest('.manual-location')) {
+    const state = dialog.open ? locationEditor : wizard;
+    cancelLocationReading(state);
+    if (state && input in state.manual) {
+      state.manual[input] = field.value;
+      state.manualOpen = true;
+    }
+  } else if (field.form?.dataset.form === 'wizard' && wizard && input in wizard) {
+    wizard[input] = field.value;
+  } else if (field.form?.dataset.form === 'settings' && input !== 'clock' && input) {
+    saveMessage = '';
+    draftOf(profileToEdit())[input] = field.type === 'checkbox' ? field.checked : field.value;
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !event.target.hasAttribute('data-city-query')) return;
+  event.preventDefault();
+  event.target.closest('.city-search').querySelector('[data-city-choice]')?.focus();
+});
+
+document.addEventListener('change', event => {
+  const field = event.target;
+  if (field.id === 'active-profile') void activate(field.value);
+  if (field.id === 'window-filter') { filter = field.value; render(); }
+  if (field.hasAttribute('data-panchang-date') && validDate(field.value)) openView(`#panchang/${field.value}`);
+  if (field.form?.dataset.form === 'wizard' && wizard.step === 1 && ['day', 'month', 'year'].includes(field.name)) {
+    clearError();
+    wizard.birthWindow = 'unknown';
+    void birthLookup(wizard);
+  }
+  if (field.form?.dataset.form === 'settings') {
+    if (field.name === 'clock') {
+      clock = field.value;
+      try { localStorage.setItem('goodtime-clock-format', clock); } catch { /* No profile data is stored locally. */ }
+      render();
+    }
+    if (rules.some(([key]) => key === field.name) || ['tradition', 'birthNakshatra'].includes(field.name)) {
+      clearError();
+      void requestPreview();
+    }
+  }
+});
+
+document.addEventListener('submit', event => {
+  const kind = event.target.dataset.form;
+  if (!kind) return;
+  event.preventDefault();
+  if (kind === 'wizard') void submitWizard();
+  if (kind === 'settings') void saveSettings();
+});
+
+dialog.addEventListener('close', () => {
+  locationEditor?.reading?.abort();
+  locationEditor?.citySearch?.abort();
+  locationEditor = null;
+  if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
+});
+
+function syncNavigation() {
+  if (visibleHash !== location.hash) navigate();
+}
+history.scrollRestoration = 'manual';
+window.addEventListener('hashchange', syncNavigation);
+window.addEventListener('popstate', syncNavigation);
+setInterval(tick, 1000);
+visibleHash = location.hash;
+void boot();

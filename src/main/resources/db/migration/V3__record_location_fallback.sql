@@ -1,0 +1,1 @@
+ALTER TABLE user_profiles ADD COLUMN location_fallback BOOLEAN NOT NULL DEFAULT FALSE;
