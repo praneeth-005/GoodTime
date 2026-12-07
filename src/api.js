@@ -1,20 +1,52 @@
 const root = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const transientStatuses = new Set([502, 503, 504]);
+
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
+    const onAbort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export async function api(path, { method = 'GET', query, body, signal } = {}) {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') search.set(key, value);
   }
+  const url = `${root}/api/v1${path}${search.size ? '?' + search : ''}`;
+  const maxAttempts = method === 'GET' ? 3 : 1;
   let response;
-  try {
-    response = await fetch(`${root}/api/v1${path}${search.size ? '?' + search : ''}`, {
-      method, credentials: 'include', signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    throw new Error('Goodtime could not reach its server.');
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const attemptController = new AbortController();
+    const onCallerAbort = () => attemptController.abort();
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
+    const timeout = setTimeout(() => attemptController.abort(), 15_000);
+    try {
+      response = await fetch(url, {
+        method, credentials: 'include', signal: attemptController.signal,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (error) {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', onCallerAbort);
+      if (signal?.aborted) throw error;
+      if (attempt < maxAttempts) {
+        await wait(2000, signal);
+        continue;
+      }
+      throw new Error('Goodtime could not reach its server.');
+    }
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', onCallerAbort);
+    if (transientStatuses.has(response.status) && attempt < maxAttempts) {
+      await wait(2000, signal);
+      continue;
+    }
+    break;
   }
   if (response.status === 204) return null;
   const payload = response.headers.get('content-type')?.includes('json') ? await response.json() : null;

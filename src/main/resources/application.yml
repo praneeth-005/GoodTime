@@ -5,6 +5,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/goodtime_db}
     username: ${DB_USER:goodtime}
     password: ${DB_PASSWORD:goodtime_pass}
+    hikari:
+      connection-timeout: 45000
+      initialization-fail-timeout: 60000
   jpa:
     open-in-view: false
     hibernate:
@@ -13,6 +16,8 @@ spring:
       hibernate.jdbc.time_zone: UTC
   flyway:
     enabled: true
+    connect-retries: 15
+    connect-retries-interval: 2s
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
