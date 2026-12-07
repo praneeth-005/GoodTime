@@ -116,7 +116,7 @@ function timingRows(slots, zone, clock, current = null, filter = '') {
   return rows.map(({ slot, index }) => `<article class="card slot ${current?.from === slot.from && current?.to === slot.to ? 'current-slot' : ''}">
     <time>${range(slot.from, slot.to, zone, clock)}</time>
     <span class="slot-reason">${esc(factors[slot.primaryFactor] || titleCase(slot.primaryFactor))}</span>${badge(slot.status)}
-    <button class="icon-button slot-info" type="button" data-slot="${index}" aria-label="About this time slot">${icon('info')}</button>
+    <button class="button soft slot-info" type="button" data-slot="${index}" aria-label="Info about this time slot">Info</button>
   </article>`).join('') || '<p class="muted">No timing windows match this view.</p>';
 }
 

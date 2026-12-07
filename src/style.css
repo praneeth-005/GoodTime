@@ -158,12 +158,11 @@ h2 { font-size: 18px; line-height: 1.25; letter-spacing: -.012em; }
 .slots-heading { margin-bottom: 10px; }
 .slots-heading select { width: auto; min-height: 26px; padding: 3px 4px; border-color: transparent; background: transparent; font-size: 12px; color: var(--muted); }
 .slot-list { display: grid; gap: 7px; }
-.slot { min-height: 47px; padding: 6px 9px 6px 12px; display: grid; grid-template-columns: clamp(148px, 18vw, 196px) minmax(0, 1fr) auto 26px; gap: 8px; align-items: center; }
+.slot { min-height: 47px; padding: 6px 9px 6px 12px; display: grid; grid-template-columns: clamp(148px, 18vw, 196px) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .slot.current-slot { border-color: #de9a49; box-shadow: inset 0 0 0 1px #f0c68c; }
 .slot time { font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 0; }
 .slot-reason { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.slot-info { min-height: 26px; width: 26px; color: var(--muted); }
-.slot-info svg { width: 14px; height: 14px; }
+.slot-info { min-height: 26px; width: auto; padding: 2px 9px; font-size: 11px; font-weight: 700; color: var(--ink); border-radius: 6px; }
 .panchang-card { padding: 18px; }
 .panchang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .panchang-grid > div { padding: 8px 10px; background: var(--surface); border: 1px solid #eeebe5; border-radius: 9px; min-width: 0; }
@@ -299,10 +298,10 @@ dialog .button { justify-self: start; }
   .topbar nav { gap: 0; }
   .topbar nav a { padding-inline: 7px; }
   .dashboard-top, .dashboard-bottom, .calendar-layout, .settings-layout { gap: 12px; }
-  .slot { gap: 6px; padding-block: 7px; grid-template-columns: minmax(112px, 132px) minmax(0, 1fr) auto 22px; }
+  .slot { gap: 6px; padding-block: 7px; grid-template-columns: minmax(108px, 128px) minmax(0, 1fr) auto auto; }
   .slot time { font-size: 11px; white-space: normal; line-height: 1.25; }
   .slot-reason { font-size: 11px; }
-  .slot-info { width: 22px; }
+  .slot-info { width: auto; padding: 2px 8px; font-size: 11px; }
 }
 @media (max-width: 650px) {
   .topbar-inner { grid-template-columns: 1fr auto; padding-top: 7px; padding-bottom: 5px; gap: 3px 8px; }
@@ -324,9 +323,9 @@ dialog .button { justify-self: start; }
   .color-guide { margin-top: 5px; }
 }
 @media (max-width: 375px) {
-  .slot { grid-template-columns: minmax(98px, 114px) minmax(0, 1fr) auto 20px; }
+  .slot { grid-template-columns: minmax(94px, 110px) minmax(0, 1fr) auto auto; }
   .slot time { font-size: 10px; white-space: normal; line-height: 1.25; }
   .slot-reason { font-size: 10px; }
   .slot .badge { padding-inline: 4px; font-size: 10px; }
-  .slot-info { width: 20px; }
+  .slot-info { width: auto; padding: 2px 6px; font-size: 10px; }
 }
