@@ -49,12 +49,46 @@ export function landingHeader(brand) {
   </header>`;
 }
 
+function landingSkeleton() {
+  const bar = (width, height = '11px') => `<span class="shimmer-warm" style="width:${width};height:${height}"></span>`;
+  return `<figure class="landing-figure" role="status" aria-label="Loading live timings">
+    <span class="sr-only">Loading live timings…</span>
+    <div class="timing-cards" aria-hidden="true">
+      <section class="timing-card timing-card-daily timing-card-skeleton">
+        <div class="timing-card-inner">
+          <div class="daily-card-copy">
+            ${bar('72%', '11px')}
+            ${bar('32px', '32px')}
+            ${bar('64%', '16px')}
+            ${bar('88%', '11px')}
+            ${bar('76%', '10px')}
+          </div>
+        </div>
+      </section>
+      <section class="timing-card timing-card-now timing-card-skeleton">
+        <div class="timing-card-inner">
+          <div class="timing-card-heading">${bar('42%', '11px')}${bar('36%', '11px')}</div>
+          ${bar('48px', '48px')}
+          ${bar('68%', '28px')}
+          ${bar('48%', '18px')}
+          <div class="timing-highlights">${bar('100%', '11px')}<div style="margin-top:6px">${bar('84%', '11px')}</div></div>
+        </div>
+      </section>
+    </div>
+    <figcaption><span class="shimmer" style="width:170px;height:12px;margin:6px auto 0"></span></figcaption>
+  </figure>`;
+}
+
 export function landingView(now, clock, timingState) {
   const cards = [
     ['clock-3', 'Know when to begin', 'See Good, Okay, and Not Good windows at a glance. Find a favorable time for an important start and use routine windows for everyday work.'],
     ['calendar-days', 'Understand the Panchang', 'Explore Tithi, Nakshatra, sunrise, and traditional periods like Rahu Kalam. Use the monthly calendar to look ahead at dates and observances.'],
     ['map-pin', 'Plan for your location', 'Choose your city to see timings in local time. Add your birth star if you want a personalized view, or browse the general timings on their own.'],
   ];
+  const heroRight = now ? timingCards(now, clock) : timingState === 'loading' ? landingSkeleton() : `<div class="card live-empty landing-empty">
+    <h2>${timingState === 'unavailable' ? 'Live timings unavailable' : 'Your timings start here'}</h2>
+    ${timingState === 'unavailable' ? '' : '<p>Set up a profile with your location to see your local clock and live daily Panchang.</p><a href="#onboarding" class="button soft">Set up a profile</a>'}
+  </div>`;
   return `<section class="landing-hero" aria-labelledby="landing-title">
         <div class="landing-intro">
           <p class="landing-eyebrow"><i></i> Personalized Hindu Panchang</p>
@@ -65,10 +99,7 @@ export function landingView(now, clock, timingState) {
             <a class="landing-button landing-secondary" href="#today">View Today’s Panchang</a>
           </div>
         </div>
-        ${now ? timingCards(now, clock) : `<div class="card live-empty landing-empty">
-          <h2>${timingState ? esc(timingState) : 'Your timings start here'}</h2>
-          ${timingState ? '' : '<p>Set up a profile with your location to see your local clock and live daily Panchang.</p><a href="#onboarding" class="button soft">Set up a profile</a>'}
-        </div>`}
+        ${heroRight}
       </section>
       <section class="landing-about" aria-labelledby="landing-about-title">
         <div class="landing-about-heading">

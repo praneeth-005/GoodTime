@@ -8,7 +8,7 @@ import { localDate, rules, shiftMonth, timeLabel, validDate } from './data.js';
 import { landingHeader, landingView } from './landing.js';
 import {
   alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
-  icon, locationControls, panchangCard, previewView, profilesView, range, wizardView,
+  icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, wizardView,
 } from './views.js';
 import './style.css';
 
@@ -71,13 +71,12 @@ function render() {
   const { view } = route();
   const profile = activeProfile();
   const waiting = starting || loading;
-  const progress = '<p class="loading-message" role="status">Loading from Goodtime…</p>';
   let content = '';
   if (view === 'home') {
     main.innerHTML = `<div class="landing">${landingView(viewData?.now, clock,
-      waiting ? 'Loading live timings…' : failure && !viewData ? 'Live timings unavailable' : '')}</div>`;
+      waiting ? 'loading' : failure && !viewData ? 'unavailable' : '')}</div>`;
   } else {
-    if (starting) content = progress;
+    if (starting) content = loadingView(view);
     else if (view === 'onboarding' && wizard && metadata && session) content = wizardView(wizard, metadata, mutating, clock);
     else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>Goodtime Guide</h2>${colorGuide(metadata.colors)}</section>`;
     else if (!session) content = '<p class="loading-message">Your Goodtime session is unavailable.</p>';
@@ -85,7 +84,7 @@ function render() {
     else if (view === 'profiles' && metadata) {
       const edited = profileToEdit();
       content = profilesView(session, edited, draftOf(edited), metadata, clock, previewView(previewDay, edited.timezone, clock), mutating, saveMessage);
-    } else if (loading) content = progress;
+    } else if (loading) content = loadingView(view);
     else if (view === 'calendar' && viewData?.calendar) content = calendarView(viewData.calendar, calendarDate, clock);
     else if (view === 'panchang' && viewData?.day) {
       content = `${panchangCard(viewData.day, profile.timezone, clock, true)}
@@ -490,7 +489,7 @@ async function requestPreview() {
   const profile = profileToEdit();
   const draft = draftOf(profile);
   const container = document.querySelector('#rule-preview');
-  container.innerHTML = '<p class="feedback" role="status">Recalculating live preview…</p>';
+  container.innerHTML = previewLoadingView();
   try {
     const result = await api('/muhurat/timeline/preview', { method: 'POST', signal: controller.signal,
       body: { startDate: localDate(profile.timezone), days: 1, profileId: profile.id, birthNakshatra: draft.birthNakshatra,

@@ -24,6 +24,75 @@ export function range(from, to, zone, clock) {
   return `${time(from, zone, clock)} – ${timeLabel(to, zone, clock, anchor !== endDate)}`;
 }
 
+const shimmer = (width, height = '12px', pill = false) =>
+  `<span class="shimmer${pill ? ' shimmer-pill' : ''}" style="width:${width};height:${height}"></span>`;
+
+export function loadingView(view) {
+  const slots = Array.from({ length: 6 }, () => `<div class="card skeleton-slot">
+    ${shimmer('88%', '13px')}${shimmer('62%', '13px')}${shimmer('100%', '22px', true)}</div>`).join('');
+  const panchangTiles = Array.from({ length: 6 }, () => `<div>${shimmer('45%', '10px')}<div style="margin-top:6px">${shimmer('80%', '14px')}</div></div>`).join('');
+  const panchangSkeleton = `<section class="card panchang-card skeleton-stack">
+    <div class="skeleton-row">${shimmer('130px', '20px')}${shimmer('90px', '12px')}</div>
+    <div class="panchang-grid">${panchangTiles}</div>
+  </section>`;
+
+  let body;
+  if (view === 'calendar') {
+    const cells = Array.from({ length: 35 }, () => `<div class="skeleton-day">${shimmer('22px', '16px')}${shimmer('8px', '8px', true)}</div>`).join('');
+    body = `<div class="skeleton-row calendar-heading">${shimmer('190px', '30px')}${shimmer('210px', '32px', true)}</div>
+      <div class="calendar-layout">
+        <div class="card calendar-card"><div class="calendar-grid">${cells}</div></div>
+        <aside class="calendar-aside">
+          <div class="card calendar-detail skeleton-stack">${shimmer('55%', '18px')}${shimmer('82%', '13px')}${shimmer('74%', '13px')}</div>
+          <div class="card festival-card skeleton-stack">${shimmer('60%', '18px')}${shimmer('90%', '13px')}${shimmer('78%', '13px')}</div>
+        </aside>
+      </div>`;
+  } else if (view === 'panchang') {
+    body = `<div id="panchang">${panchangSkeleton}</div>`;
+  } else if (view === 'profiles' || view === 'onboarding') {
+    body = `<div class="settings-layout">
+      <div class="card settings-card skeleton-stack">${shimmer('45%', '18px')}${shimmer('100%', '38px')}${shimmer('100%', '38px')}${shimmer('70%', '38px')}</div>
+      <div class="card settings-card skeleton-stack">${shimmer('55%', '18px')}${shimmer('100%', '38px')}${shimmer('100%', '38px')}${shimmer('100%', '42px', true)}</div>
+    </div>`;
+  } else {
+    const strip = Array.from({ length: 7 }, () => `<div class="skeleton-day">${shimmer('28px', '10px')}${shimmer('20px', '16px')}</div>`).join('');
+    body = `<div class="skeleton-account">${shimmer('210px', '34px')}${shimmer('96px', '34px')}</div>
+      <div class="dashboard-top">
+        <section class="card now-card skeleton-stack">
+          <div class="skeleton-row">${shimmer('76px', '11px')}${shimmer('94px', '22px', true)}</div>
+          ${shimmer('165px', '42px')}
+          ${shimmer('68%', '16px')}
+          ${shimmer('84%', '6px', true)}
+          <div class="skeleton-row">${shimmer('160px', '28px', true)}${shimmer('124px', '32px')}</div>
+        </section>
+        <section class="card date-card skeleton-stack">
+          <div class="skeleton-row">${shimmer('155px', '22px')}${shimmer('98px', '24px', true)}</div>
+          <div class="date-strip">${strip}</div>
+          ${shimmer('100%', '30px')}
+        </section>
+      </div>
+      <div class="dashboard-bottom">
+        <section class="skeleton-stack">
+          <div class="skeleton-row">${shimmer('160px', '22px')}${shimmer('88px', '24px')}</div>
+          <div class="slot-list">${slots}</div>
+        </section>
+        ${panchangSkeleton}
+      </div>`;
+  }
+  return `<div role="status" aria-label="Loading from Goodtime"><span class="sr-only">Loading from Goodtime…</span><div aria-hidden="true">${body}</div></div>`;
+}
+
+export function previewLoadingView() {
+  return `<div class="card settings-card preview-card skeleton-stack" role="status" aria-label="Recalculating live preview">
+    <span class="sr-only">Recalculating live preview…</span>
+    ${shimmer('180px', '16px')}
+    <div class="slot-list" aria-hidden="true">
+      <div class="card skeleton-slot">${shimmer('85%', '12px')}${shimmer('60%', '12px')}${shimmer('100%', '20px', true)}</div>
+      <div class="card skeleton-slot">${shimmer('85%', '12px')}${shimmer('60%', '12px')}${shimmer('100%', '20px', true)}</div>
+    </div>
+  </div>`;
+}
+
 export const alertView = (failure, retryable = true) => failure ? `<div class="live-alert" role="alert"><p>${esc(failure)}</p>${retryable ? button('retry', 'Retry') : ''}</div>` : '';
 
 export function emptyView(title = 'Set up your first profile') {
