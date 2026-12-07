@@ -16,7 +16,7 @@ export async function api(path, { method = 'GET', query, body, signal } = {}) {
     if (value !== undefined && value !== null && value !== '') search.set(key, value);
   }
   const url = `${root}/api/v1${path}${search.size ? '?' + search : ''}`;
-  const maxAttempts = method === 'GET' ? 3 : 1;
+  const maxAttempts = method === 'GET' ? 4 : 1;
   let response;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const attemptController = new AbortController();
@@ -35,7 +35,7 @@ export async function api(path, { method = 'GET', query, body, signal } = {}) {
       signal?.removeEventListener('abort', onCallerAbort);
       if (signal?.aborted) throw error;
       if (attempt < maxAttempts) {
-        await wait(2000, signal);
+        await wait(1500, signal);
         continue;
       }
       throw new Error('Goodtime could not reach its server.');
@@ -43,7 +43,7 @@ export async function api(path, { method = 'GET', query, body, signal } = {}) {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', onCallerAbort);
     if (transientStatuses.has(response.status) && attempt < maxAttempts) {
-      await wait(2000, signal);
+      await wait(1500, signal);
       continue;
     }
     break;

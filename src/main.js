@@ -90,7 +90,7 @@ function render() {
       content = `${panchangCard(viewData.day, profile.timezone, clock, true)}
         <a class="button soft panchang-back" href="#day/${viewData.day.panchang.date}">View time slots ${icon('arrow-right')}</a>`;
     } else if (viewData?.day) {
-      content = dashboard({ ...viewData, profile, session, stars: metadata.stars, clock, filter });
+      content = dashboard({ ...viewData, profile, session, stars: metadata?.stars || [], clock, filter });
     } else content = '<p class="loading-message">Live data is unavailable.</p>';
     main.innerHTML = view === 'onboarding' ? content : `<div class="workspace">${content}</div>`;
   }
@@ -103,16 +103,46 @@ function render() {
   tick(false);
 }
 
+function cachedMetadata() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('goodtime-meta-v1') || 'null');
+    if (saved?.languages?.length && saved?.stars?.length && saved?.traditions?.length && saved?.colors?.length) return saved;
+  } catch { /* Metadata cache is optional. */ }
+  return null;
+}
+
+async function fetchMetadata() {
+  const [languages, stars, traditions, colors] = await Promise.all([
+    api('/meta/languages'), api('/meta/nakshatras'), api('/meta/traditions'), api('/meta/color-guide'),
+  ]);
+  const loaded = { languages, stars, traditions, colors };
+  try { localStorage.setItem('goodtime-meta-v1', JSON.stringify(loaded)); } catch { /* Storage quota is optional. */ }
+  return loaded;
+}
+
 async function boot() {
   starting = true;
   clearError();
+  metadata = cachedMetadata();
   render();
+  const metaPromise = metadata ? Promise.resolve(metadata) : fetchMetadata();
   try {
-    session = await api('/profiles');
-    const [languages, stars, traditions, colors] = await Promise.all([
-      api('/meta/languages'), api('/meta/nakshatras'), api('/meta/traditions'), api('/meta/color-guide'),
-    ]);
-    metadata = { languages, stars, traditions, colors };
+    const needsMetaImmediately = ['onboarding', 'profiles', 'guide'].includes(route().view);
+    if (needsMetaImmediately) {
+      const [loadedSession, loadedMeta] = await Promise.all([api('/profiles'), metaPromise]);
+      session = loadedSession;
+      metadata = loadedMeta;
+    } else {
+      session = await api('/profiles');
+      void metaPromise.then(loaded => {
+        metadata = loaded;
+        const currentView = route().view;
+        if (currentView === 'onboarding' && !wizard && metadata) initWizard();
+        if (!loading && !starting && ['today', 'day', 'onboarding', 'profiles', 'guide'].includes(currentView)) render();
+      }).catch(error => {
+        if (['onboarding', 'profiles', 'guide'].includes(route().view)) report(error, boot);
+      });
+    }
   } catch (error) {
     session = null;
     report(error, boot);
@@ -143,18 +173,17 @@ async function loadView() {
       const response = await api(`/calendar/${year}/${month}`, { query, signal: controller.signal });
       if (controller.signal.aborted) return;
       viewData = { calendar: response };
-    } else {
+    } else if (view === 'home') {
       const now = await api('/muhurat/now', { query, signal: controller.signal });
-      const checkedAt = performance.now();
-      if (view === 'home') {
-        if (!controller.signal.aborted) viewData = { now, checkedAt };
-      } else {
-        const timeline = await api('/muhurat/timeline', {
-          query: { ...query, startDate: date || now.date, days: 1, page }, signal: controller.signal,
-        });
-        if (!controller.signal.aborted) {
-          viewData = { now, checkedAt, day: timeline.timeline[0], page, hasMore: Boolean(timeline.nextStartDate) };
-        }
+      if (!controller.signal.aborted) viewData = { now, checkedAt: performance.now() };
+    } else {
+      const targetDate = date || localDate(profile.timezone);
+      const [now, timeline] = await Promise.all([
+        api('/muhurat/now', { query, signal: controller.signal }),
+        api('/muhurat/timeline', { query: { ...query, startDate: targetDate, days: 1, page }, signal: controller.signal }),
+      ]);
+      if (!controller.signal.aborted) {
+        viewData = { now, checkedAt: performance.now(), day: timeline.timeline[0], page, hasMore: Boolean(timeline.nextStartDate) };
       }
     }
   } catch (error) {

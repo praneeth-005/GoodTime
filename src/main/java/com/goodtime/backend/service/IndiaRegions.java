@@ -12,23 +12,37 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class IndiaRegions {
-    private final List<Region> regions;
+    private final ObjectMapper mapper;
+    private volatile List<Region> regions;
 
-    public IndiaRegions(ObjectMapper mapper) throws IOException {
-        var resource = new ClassPathResource("geography/india-adm1.json.gz");
-        try (var input = new GZIPInputStream(resource.getInputStream())) {
-            var result = new ArrayList<Region>();
-            for (var node : mapper.readTree(input)) {
-                var polygons = mapper.treeToValue(node.get(1), double[][][][].class);
-                result.add(new Region(node.get(0).asText(), Arrays.stream(polygons).map(Polygon::new).toList()));
-            }
-            regions = List.copyOf(result);
-        }
+    public IndiaRegions(ObjectMapper mapper) {
+        this.mapper = mapper;
     }
 
     public Optional<String> at(double latitude, double longitude) {
-        return regions.stream().filter(region -> region.contains(longitude, latitude))
+        return regions().stream().filter(region -> region.contains(longitude, latitude))
                 .map(Region::name).findFirst();
+    }
+
+    private List<Region> regions() {
+        List<Region> loaded = regions;
+        if (loaded != null) return loaded;
+        synchronized (this) {
+            if (regions == null) {
+                var resource = new ClassPathResource("geography/india-adm1.json.gz");
+                try (var input = new GZIPInputStream(resource.getInputStream())) {
+                    var result = new ArrayList<Region>();
+                    for (var node : mapper.readTree(input)) {
+                        var polygons = mapper.treeToValue(node.get(1), double[][][][].class);
+                        result.add(new Region(node.get(0).asText(), Arrays.stream(polygons).map(Polygon::new).toList()));
+                    }
+                    regions = List.copyOf(result);
+                } catch (IOException error) {
+                    throw new IllegalStateException("Could not load India region boundaries.", error);
+                }
+            }
+            return regions;
+        }
     }
 
     private record Region(String name, List<Polygon> polygons) {

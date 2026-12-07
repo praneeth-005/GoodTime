@@ -14,33 +14,45 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CityDirectory {
-    private final List<City> cities;
-    private final Map<String, List<City>> byState;
+    private volatile Catalog catalog;
     private final ObjectMapper mapper;
     private final JdbcTemplate database;
     private static final TypeReference<List<LocationDtos.SearchResult>> SEARCH_RESULTS = new TypeReference<>() {};
 
-    public CityDirectory(ObjectMapper mapper, JdbcTemplate database) throws IOException {
+    private record Catalog(List<City> cities, Map<String, List<City>> byState) {}
+
+    public CityDirectory(ObjectMapper mapper, JdbcTemplate database) {
         this.mapper = mapper;
         this.database = database;
-        var resource = new ClassPathResource("geography/india-cities.json.gz");
-        try (var input = new GZIPInputStream(resource.getInputStream())) {
-            var result = new ArrayList<City>();
-            var regions = new HashMap<String, List<City>>();
-            for (var row : mapper.readTree(input)) {
-                var names = new ArrayList<String>();
-                String name = row.get(0).asText();
-                String state = row.get(1).asText();
-                names.add(normalize(name));
-                row.get(5).forEach(alias -> names.add(normalize(alias.asText())));
-                var city = new City(name, state, row.get(2).asDouble(), row.get(3).asDouble(), row.get(4).asLong(),
-                        List.copyOf(names));
-                result.add(city);
-                regions.computeIfAbsent(normalize(state), key -> new ArrayList<>()).add(city);
+    }
+
+    private Catalog catalog() {
+        Catalog loaded = catalog;
+        if (loaded != null) return loaded;
+        synchronized (this) {
+            if (catalog == null) {
+                var resource = new ClassPathResource("geography/india-cities.json.gz");
+                try (var input = new GZIPInputStream(resource.getInputStream())) {
+                    var result = new ArrayList<City>();
+                    var regions = new HashMap<String, List<City>>();
+                    for (var row : mapper.readTree(input)) {
+                        var names = new ArrayList<String>();
+                        String name = row.get(0).asText();
+                        String state = row.get(1).asText();
+                        names.add(normalize(name));
+                        row.get(5).forEach(alias -> names.add(normalize(alias.asText())));
+                        var city = new City(name, state, row.get(2).asDouble(), row.get(3).asDouble(), row.get(4).asLong(),
+                                List.copyOf(names));
+                        result.add(city);
+                        regions.computeIfAbsent(normalize(state), key -> new ArrayList<>()).add(city);
+                    }
+                    regions.replaceAll((key, value) -> List.copyOf(value));
+                    catalog = new Catalog(List.copyOf(result), Map.copyOf(regions));
+                } catch (IOException error) {
+                    throw new IllegalStateException("Could not load India city directory.", error);
+                }
             }
-            cities = List.copyOf(result);
-            regions.replaceAll((key, value) -> List.copyOf(value));
-            byState = Map.copyOf(regions);
+            return catalog;
         }
     }
 
@@ -51,7 +63,7 @@ public class CityDirectory {
         var cached = database.query("SELECT results FROM location_search_cache WHERE query = ?",
                 (row, index) -> readResults(row.getString(1)), key);
         if (!cached.isEmpty()) return cached.getFirst();
-        List<LocationDtos.SearchResult> results = cities.stream().map(city -> new Match(city, city.rank(key)))
+        List<LocationDtos.SearchResult> results = catalog().cities().stream().map(city -> new Match(city, city.rank(key)))
                 .filter(match -> match.rank() < 4)
                 .sorted(Comparator.comparingInt(Match::rank)
                         .thenComparing(Comparator.comparingLong((Match match) -> match.city().population()).reversed())
@@ -80,7 +92,7 @@ public class CityDirectory {
     public Optional<String> nearbyLabel(double latitude, double longitude, String state) {
         City nearest = null;
         double best = 20;
-        for (City city : byState.getOrDefault(normalize(state), List.of())) {
+        for (City city : catalog().byState().getOrDefault(normalize(state), List.of())) {
             double distance = city.distanceFrom(latitude, longitude);
             if (distance < best) {
                 best = distance;
