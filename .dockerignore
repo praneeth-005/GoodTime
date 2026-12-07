@@ -1,0 +1,13 @@
+.git/
+.goodtime/
+node_modules/
+dist/
+target/
+src/*.js
+src/*.css
+public/
+scripts/
+index.html
+package.json
+package-lock.json
+vite.config.js
