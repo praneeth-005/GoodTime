@@ -60,7 +60,32 @@ export function loginView({ auth, busy, error, notice, keepSignedIn, now }) {
          Continue as guest
        </button>`;
 
+const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <polygon points="0,0 380,0 240,290 0,250" fill="#FCF8EF"/>
+  <polygon points="380,0 760,0 590,260 240,290" fill="#FEF4D8"/>
+  <polygon points="760,0 1120,0 960,280 590,260" fill="#FAF1DE"/>
+  <polygon points="1120,0 1440,0 1440,300 960,280" fill="#F5E9D6"/>
+  <polygon points="0,250 240,290 190,560 0,520" fill="#F8EFE0"/>
+  <polygon points="240,290 590,260 470,540 190,560" fill="#FEF2C7"/>
+  <polygon points="590,260 960,280 860,520 470,540" fill="#FDE68A"/>
+  <polygon points="960,280 1440,300 1240,560 860,520" fill="#F7E8D0"/>
+  <polygon points="1440,300 1440,590 1240,560" fill="#EFE0CC"/>
+  <polygon points="520,250 710,180 790,320 610,390" fill="#F59E0B"/>
+  <polygon points="710,180 860,270 790,320" fill="#D97706"/>
+  <polygon points="520,250 610,390 480,350" fill="#B45309"/>
+  <polygon points="0,520 190,560 360,480 470,540 310,720 0,690" fill="#E6D5C1"/>
+  <polygon points="470,540 690,460 860,520 740,700 310,720" fill="#DECBB5"/>
+  <polygon points="860,520 1120,470 1240,560 1440,590 1440,730 1050,710 740,700" fill="#D4BEA6"/>
+  <polygon points="0,690 280,620 510,730 340,900 0,900" fill="#C86D28"/>
+  <polygon points="280,620 620,660 510,730" fill="#B75E20"/>
+  <polygon points="510,730 620,660 880,610 780,900 340,900" fill="#9D4B14"/>
+  <polygon points="880,610 1160,680 1040,900 780,900" fill="#B75E20"/>
+  <polygon points="880,610 1440,640 1440,900 1040,900" fill="#D1772E"/>
+</svg>
+<div class="login-bg-veil" aria-hidden="true"></div>`;
+
   return `<div class="login-ambient">
+    ${lowPolyBackdrop}
     <section class="split-card" aria-label="Goodtime sign in">
       <div class="login-art">
         <canvas class="login-canvas" aria-hidden="true"></canvas>
@@ -232,6 +257,10 @@ export function mountLoginCanvas(canvas) {
     if (!reduced) {
       curX += (targetX - curX) * 0.08;
       curY += (targetY - curY) * 0.08;
+      if (ambient) {
+        ambient.style.setProperty('--mx', curX.toFixed(3));
+        ambient.style.setProperty('--my', curY.toFixed(3));
+      }
     }
     ctx.clearRect(0, 0, width, height);
 
@@ -333,6 +362,7 @@ export function mountLoginCanvas(canvas) {
   }
 
   buildScene();
+  const ambient = canvas.closest('.login-ambient');
   const card = canvas.closest('.split-card') || canvas;
   const onPointerMove = event => {
     if (!canvas.isConnected) { cleanup(); return; }
