@@ -17,7 +17,7 @@ public class ContactService {
     }
 
     public ContactDtos.Response create(Visitor visitor, ContactDtos.Request request) {
-        var message = new ContactMessage(request.email().strip(), request.message().strip(), visitor.token(), clock.instant());
+        var message = new ContactMessage(request.email().strip(), request.message().strip(), visitor.id(), clock.instant());
         return new ContactDtos.Response(messages.save(message).id());
     }
 }

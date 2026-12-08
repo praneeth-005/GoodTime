@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.goodtime.backend.dto.LocationDtos;
-import java.io.IOException;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
@@ -19,7 +20,7 @@ public class CityDirectory {
     private final JdbcTemplate database;
     private static final TypeReference<List<LocationDtos.SearchResult>> SEARCH_RESULTS = new TypeReference<>() {};
 
-    private record Catalog(List<City> cities, Map<String, List<City>> byState) {}
+    private record Catalog(List<City> cities, Map<String, List<City>> byState, Map<Integer, List<City>> worldByLatitude) {}
 
     public CityDirectory(ObjectMapper mapper, JdbcTemplate database) {
         this.mapper = mapper;
@@ -41,19 +42,41 @@ public class CityDirectory {
                         String state = row.get(1).asText();
                         names.add(normalize(name));
                         row.get(5).forEach(alias -> names.add(normalize(alias.asText())));
-                        var city = new City(name, state, row.get(2).asDouble(), row.get(3).asDouble(), row.get(4).asLong(),
+                        var city = new City(name, state, "India", row.get(2).asDouble(), row.get(3).asDouble(), row.get(4).asLong(), "Asia/Kolkata",
                                 List.copyOf(names));
                         result.add(city);
                         regions.computeIfAbsent(normalize(state), key -> new ArrayList<>()).add(city);
                     }
                     regions.replaceAll((key, value) -> List.copyOf(value));
-                    catalog = new Catalog(List.copyOf(result), Map.copyOf(regions));
+                    var world = loadWorld(result);
+                    catalog = new Catalog(List.copyOf(result), Map.copyOf(regions), world);
                 } catch (IOException error) {
-                    throw new IllegalStateException("Could not load India city directory.", error);
+                    throw new IllegalStateException("Could not load the city directory.", error);
                 }
             }
             return catalog;
         }
+    }
+
+    private Map<Integer, List<City>> loadWorld(List<City> cities) throws IOException {
+        var latitudes = new HashMap<Integer, List<City>>();
+        var countries = new HashMap<String, String>();
+        var resource = new ClassPathResource("geography/world-cities.tsv.gz");
+        try (var input = new BufferedReader(new InputStreamReader(new GZIPInputStream(resource.getInputStream()), StandardCharsets.UTF_8))) {
+            for (String line; (line = input.readLine()) != null; ) {
+                var row = line.split("\t", -1);
+                String country = countries.computeIfAbsent(row[2], code ->
+                        new Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH));
+                String primary = normalize(row[0]);
+                String ascii = normalize(row[7]);
+                var names = primary.equals(ascii) ? List.of(primary) : List.of(primary, ascii);
+                var city = new City(row[0], row[1].isEmpty() ? null : row[1].intern(), country,
+                        Double.parseDouble(row[3]), Double.parseDouble(row[4]), Long.parseLong(row[5]), row[6].intern(), names);
+                cities.add(city);
+                latitudes.computeIfAbsent((int) Math.floor(city.latitude()), key -> new ArrayList<>()).add(city);
+            }
+        }
+        return latitudes;
     }
 
     public List<LocationDtos.SearchResult> search(String query) {
@@ -67,7 +90,7 @@ public class CityDirectory {
                 .filter(match -> match.rank() < 4)
                 .sorted(Comparator.comparingInt(Match::rank)
                         .thenComparing(Comparator.comparingLong((Match match) -> match.city().population()).reversed())
-                        .thenComparing(match -> match.city().name()).thenComparing(match -> match.city().state()))
+                        .thenComparing(match -> match.city().name()).thenComparing(match -> match.city().label()))
                 .limit(10)
                 .map(match -> match.city().result()).toList();
         if (!results.isEmpty()) {
@@ -79,6 +102,23 @@ public class CityDirectory {
             }
         }
         return results;
+    }
+
+    public Optional<LocationDtos.SearchResult> nearbyWorld(double lat, double lng) {
+        var buckets = catalog().worldByLatitude();
+        City nearest = null;
+        double best = 35;
+        int band = (int) Math.floor(lat);
+        for (int i = band - 1; i <= band + 1; i++) {
+            for (City city : buckets.getOrDefault(i, List.of())) {
+                double distance = city.distanceFrom(lat, lng);
+                if (distance < best) {
+                    best = distance;
+                    nearest = city;
+                }
+            }
+        }
+        return Optional.ofNullable(nearest).map(City::result);
     }
 
     private List<LocationDtos.SearchResult> readResults(String data) {
@@ -109,11 +149,12 @@ public class CityDirectory {
 
     private record Match(City city, int rank) {}
 
-    private record City(String name, String state, double latitude, double longitude, long population, List<String> names) {
-        String label() { return name + ", " + state + ", India"; }
+    private record City(String name, String state, String country, double latitude, double longitude,
+                        long population, String timezone, List<String> names) {
+        String label() { return state == null || state.equals(name) ? name + ", " + country : name + ", " + state + ", " + country; }
 
         LocationDtos.SearchResult result() {
-            return new LocationDtos.SearchResult(label(), state, "India", latitude, longitude, "Asia/Kolkata");
+            return new LocationDtos.SearchResult(label(), state, country, latitude, longitude, timezone);
         }
 
         int rank(String query) {

@@ -7,9 +7,13 @@ import { acceptedAccuracy, accuracyLabel, findDevicePosition, normalizeTimeZone 
 import { localDate, rules, shiftMonth, timeLabel, validDate } from './data.js';
 import { landingHeader, landingView } from './landing.js';
 import { loginView, mountLoginCanvas } from './login.js';
+import { initializeLocale, languagePicker, locale, setLocale, t } from './i18n.js';
+import { contactMarkup, information, infoMarkup } from './info.js';
+import { calendarActions, finderView, reminderControls, renderSummaryCard, summaryText } from './planning.js';
+import { clearReminders, enableReminders } from './reminders.js';
 import {
   alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
-  icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, wizardView,
+  icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, timingExplanation, wizardView,
 } from './views.js';
 import './style.css';
 
@@ -19,7 +23,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 app.innerHTML = `<div class="single-page"><div class="spa-top">${landingHeader(brand, null)}</div>
   <div id="notice" class="notice"></div><main id="main" tabindex="-1"></main>
-  <footer class="workspace landing-footer">Goodtime.today · Daily Panchang and Muhurat</footer></div>`;
+  <footer class="workspace landing-footer">${esc(t("Goodtime.today · Daily Panchang and Muhurat"))}</footer></div>`;
 const topChrome = document.querySelector('.spa-top');
 const footerChrome = document.querySelector('.landing-footer');
 const main = document.querySelector('#main');
@@ -47,6 +51,8 @@ let mutating = false;
 let locationPending = false;
 let visibleHash;
 let clock = '12';
+let finder = { activity: 'TRAVEL', days: 14 };
+let finderController;
 try { if (localStorage.getItem('goodtime-clock-format') === '24') clock = '24'; } catch { /* Display preference is optional. */ }
 
 const paintIcons = () => createIcons({ icons, attrs: { 'stroke-width': 1.7 } });
@@ -67,7 +73,7 @@ function route() {
   if (view === 'tomorrow') return { view: 'today', page: 2 };
   if (view === 'settings') return { view: 'profiles' };
   if (!view && !guestMode && (auth ? !auth.authenticated : !authHint)) return { view: 'login', page: 1 };
-  return { view: ['today', 'calendar', 'profiles', 'guide', 'onboarding'].includes(view) ? view : 'home', page: 1 };
+  return { view: ['today', 'calendar', 'profiles', 'guide', 'onboarding', 'finder'].includes(view) ? view : 'home', page: 1 };
 }
 
 function report(error, retry = null) {
@@ -85,13 +91,19 @@ function clearError() {
 }
 
 function render() {
+  document.querySelector('.skip').textContent = t('Skip to content');
   const { view } = route();
   const profile = activeProfile();
   const waiting = starting || loading;
   const fullBleedLogin = view === 'login';
   topChrome.hidden = fullBleedLogin;
   footerChrome.hidden = fullBleedLogin;
-  if (!fullBleedLogin) topChrome.innerHTML = landingHeader(brand, auth);
+  if (!fullBleedLogin) {
+    topChrome.innerHTML = landingHeader(brand, auth);
+    footerChrome.innerHTML = `<span>${esc(t('Goodtime.today · Daily Panchang and Muhurat'))}</span>
+      <div class="footer-links">${Object.entries(information).map(([id, [title]]) => button(id, t(title))).join('')}
+      ${button('contact', t('Contact'))}${languagePicker()}</div>`;
+  }
   let content = '';
   if (fullBleedLogin) {
     const existingCanvas = main.querySelector('.login-canvas');
@@ -113,9 +125,10 @@ function render() {
   } else {
     if (view === 'onboarding' && wizard && metadata) content = wizardView(wizard, metadata, mutating, clock);
     else if (starting) content = loadingView(view);
-    else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>Goodtime Guide</h2>${colorGuide(metadata.colors)}</section>`;
-    else if (!session) content = '<p class="loading-message">Your Goodtime session is unavailable.</p>';
+    else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>${esc(t("Goodtime Guide"))}</h2>${colorGuide(metadata.colors)}</section>`;
+    else if (!session) content = `<p class="loading-message">${esc(t("Your Goodtime session is unavailable."))}</p>`;
     else if (!profile) content = emptyView();
+    else if (view === 'finder') content = finderView(finder, profile, clock);
     else if (view === 'profiles' && metadata) {
       const edited = profileToEdit();
       content = profilesView(session, edited, draftOf(edited), metadata, clock, previewView(previewDay, edited.timezone, clock), mutating, saveMessage);
@@ -123,10 +136,10 @@ function render() {
     else if (view === 'calendar' && viewData?.calendar) content = calendarView(viewData.calendar, calendarDate, clock);
     else if (view === 'panchang' && viewData?.day) {
       content = `${panchangCard(viewData.day, profile.timezone, clock, true)}
-        <a class="button soft panchang-back" href="#day/${viewData.day.panchang.date}">View time slots ${icon('arrow-right')}</a>`;
+        <a class="button soft panchang-back" href="#day/${viewData.day.panchang.date}">${esc(t("View time slots"))} ${icon('arrow-right')}</a>`;
     } else if (viewData?.day) {
       content = dashboard({ ...viewData, profile, session, stars: metadata?.stars || [], clock, filter });
-    } else content = '<p class="loading-message">Live data is unavailable.</p>';
+    } else content = `<p class="loading-message">${esc(t("Live data is unavailable."))}</p>`;
     main.innerHTML = view === 'onboarding' ? content : `<div class="workspace">${content}</div>`;
   }
   const activeLink = ({ day: 'today', panchang: 'today' })[view] || view;
@@ -201,6 +214,7 @@ async function runBoot() {
     }
     persistAuthHints(auth);
     authHint = Boolean(auth?.authenticated);
+    initializeLocale(activeProfile()?.languageCode);
   } catch (error) {
     session = null;
     if (route().view !== 'login') report(error, boot);
@@ -252,6 +266,8 @@ async function loadView() {
 }
 
 function navigate() {
+  finderController?.abort();
+  finder = { ...finder, result: null, error: '', loading: false };
   visibleHash = location.hash;
   const { view } = route();
   if (view !== 'onboarding') {
@@ -280,6 +296,105 @@ function openView(hash) {
   navigate();
 }
 
+async function runFinder(form) {
+  const { activity, days } = Object.fromEntries(new FormData(form));
+  const profile = activeProfile();
+  if (!profile) return;
+  finderController?.abort();
+  finderController = new AbortController();
+  const { signal } = finderController;
+  finder = { activity, days: Number(days), loading: true };
+  render();
+  try {
+    const result = await api('/muhurat/finder', { query: { profileId: profile.id, activity, days }, signal });
+    if (!signal.aborted) finder.result = result;
+  } catch (error) {
+    if (!signal.aborted) finder.error = error.message;
+  } finally {
+    if (!signal.aborted) { finder.loading = false; render(); }
+  }
+}
+
+async function submitContact(form) {
+  const submit = form.querySelector('button[type="submit"]');
+  const status = form.querySelector('[data-contact-result]');
+  submit.disabled = true;
+  try {
+    const { email, message } = Object.fromEntries(new FormData(form));
+    await api('/contact', { method: 'POST', body: { email: email.trim(), message: message.trim() } });
+    form.reset();
+    status.textContent = t('Thanks. Your message was sent.');
+  } catch (error) {
+    status.textContent = t(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function showShareSummary() {
+  const day = viewData?.day;
+  const profile = activeProfile();
+  if (!day || !profile) return;
+  const browserZone = normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const zones = [...new Set([profile.timezone, browserZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') || [])].map(normalizeTimeZone))];
+  showDialog(t('Share daily summary'), `<div class="summary-editor"><label>${esc(t('Recipient time zone'))}
+    <select data-summary-zone>${zones.map(zone => `<option value="${esc(zone)}" ${zone === browserZone ? 'selected' : ''}>${esc(zone)}</option>`).join('')}</select></label>
+    <pre class="summary-card" data-summary-text></pre><div class="planning-actions">
+      ${button('download-summary', t('Download summary card'))}${button('copy-summary', t('Copy summary'))}
+    </div><p data-summary-status role="status"></p></div>`);
+  const zone = dialog.querySelector('[data-summary-zone]');
+  const summary = dialog.querySelector('[data-summary-text]');
+  const update = () => { summary.textContent = summaryText(day, profile, zone.value, clock); };
+  zone.addEventListener('change', update);
+  update();
+}
+
+async function shareSummary(action) {
+  const text = dialog.querySelector('[data-summary-text]')?.textContent;
+  if (!text) return;
+  const status = dialog.querySelector('[data-summary-status]');
+  if (action === 'copy-summary') {
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = t('Summary copied.');
+    } catch {
+      status.textContent = t('Copy was unavailable. Use Download summary.');
+    }
+    return;
+  }
+  try {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(await renderSummaryCard(text));
+    link.href = url;
+    link.download = 'goodtime-summary.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    status.textContent = t(error.message);
+  }
+}
+
+async function submitReminders(form) {
+  const status = dialog.querySelector('[data-reminder-status]');
+  const profile = activeProfile();
+  if (!profile) return;
+  const values = new FormData(form);
+  const factors = [values.has('rahu') && 'RAHU_KALAM', values.has('varjyam') && 'VARJYAM'].filter(Boolean);
+  if (!factors.length) { status.textContent = t('Choose at least one reminder.'); return; }
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    const count = await enableReminders(profile, null, Number(values.get('minutes')), factors);
+    status.textContent = count
+      ? t('{count} reminders scheduled. Keep this tab open.', { count })
+      : t('No upcoming reminders for the next two days.');
+  } catch (error) {
+    if (error.name !== 'AbortError') status.textContent = t(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
 function tick(allowRefresh = true) {
   if (!viewData?.now) return;
   const { now, checkedAt, day } = viewData;
@@ -298,7 +413,9 @@ function tick(allowRefresh = true) {
   if (remainingMs !== null) {
     const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
     main.querySelectorAll('[data-countdown]').forEach(node => {
-      node.textContent = `· ${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s remaining`;
+      node.textContent = '· ' + t('{minutes} min {seconds} sec remaining', {
+        minutes: Math.floor(seconds / 60), seconds: String(seconds % 60).padStart(2, '0'),
+      });
     });
   }
   const progress = main.querySelector('[data-live-progress]');
@@ -316,7 +433,7 @@ function baseLocationDraft() {
 }
 
 function initWizard() {
-  wizard = { ...baseLocationDraft(), step: 1, profileName: '', languageCode: metadata.languages[0].code,
+  wizard = { ...baseLocationDraft(), step: 1, profileName: '', languageCode: locale(),
     day: '', month: '', year: '', birthWindow: 'unknown', windows: [] };
 }
 
@@ -347,10 +464,10 @@ function birthLookup(person, force = false) {
 
 function showDialog(title, markup) {
   restoreFocus = document.activeElement;
-  dialog.innerHTML = `<div class="spread dialog-title"><h2 id="dialog-title">${title}</h2>
-    <button class="icon-button" type="button" data-action="close-dialog" aria-label="Close">${icon('x')}</button></div><div data-dialog-notice></div>${markup}`;
+  dialog.innerHTML = `<div class="spread dialog-title"><h2 id="dialog-title">${esc(title)}</h2>
+    <button class="icon-button" type="button" data-action="close-dialog" aria-label="${esc(t("Close"))}">${icon('x')}</button></div><div data-dialog-notice></div>${markup}`;
   dialog.setAttribute('aria-labelledby', 'dialog-title');
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   paintIcons();
 }
 
@@ -372,7 +489,7 @@ function locationIsOpen(state) {
 
 function editLocation(profile, live = false) {
   locationEditor = { ...baseLocationDraft(), profile };
-  showDialog('Set Your Location', locationPanel());
+  showDialog(t("Set Your Location"), locationPanel());
   if (live) requestLocation(locationEditor);
 }
 
@@ -419,7 +536,9 @@ async function requestLocation(state) {
       await resolveLocation(state, request, coords.accuracy);
     } else {
       state.approximate = { request, accuracy: coords.accuracy };
-      state.message = `This reading is accurate to about ±${accuracyLabel(coords.accuracy)}. Choose Use Anyway or search for your city.`;
+      state.message = t('This reading is accurate to about ±{accuracy}. Choose Use Anyway or search for your city.', {
+        accuracy: accuracyLabel(coords.accuracy),
+      });
       updateLocationControls(state);
     }
   }
@@ -502,8 +621,14 @@ async function refreshSession(destination) {
   try {
     const previousId = session.activeProfileId;
     const previousZone = activeProfile()?.timezone;
+    const previousLanguage = activeProfile()?.languageCode;
     session = await api('/profiles');
-    if (previousId !== session.activeProfileId || previousZone !== activeProfile()?.timezone) calendarDate = calendarMonth = undefined;
+    if (previousId !== session.activeProfileId || previousZone !== activeProfile()?.timezone) {
+      calendarDate = calendarMonth = undefined;
+      clearReminders();
+    }
+    const language = activeProfile()?.languageCode;
+    if (language && language !== previousLanguage) setLocale(language);
     if (destination) openView(destination);
     else await loadView();
   } catch (error) {
@@ -534,7 +659,7 @@ async function submitWizard() {
   clearError();
   if (wizard.step === 1) {
     if (!person.profileName.trim() || !validDate(wizardDate(person)) || !person.location) {
-      report(new Error('Enter a name, a valid birth date, and a location before continuing.'), null);
+      report(new Error(t("Enter a name, a valid birth date, and a location before continuing.")), null);
       return;
     }
     mutating = true;
@@ -620,12 +745,12 @@ function confirmRemoval(id) {
   const profile = session?.profiles.find(entry => entry.id === id);
   if (!profile || mutating) return;
   const consequence = id === session.activeProfileId
-    ? session.profiles.length > 1 ? ' Another saved profile will become active.' : ' You can set up a new profile afterward.'
+    ? session.profiles.length > 1 ? t('Another saved profile will become active.') : t('You can set up a new profile afterward.')
     : '';
-  showDialog('Remove profile?', `<p><strong>${esc(profile.profileName)}</strong> and its saved settings will be permanently removed.${consequence}</p>
+  showDialog(t("Remove profile?"), `<p>${esc(t('{name} and its saved settings will be permanently removed.', { name: profile.profileName }))} ${esc(consequence)}</p>
     <div class="profile-tools">
-      <button type="button" class="button soft" data-action="close-dialog" autofocus>Cancel</button>
-      <button type="button" class="button danger" data-confirm-removal="${id}">Remove profile</button>
+      <button type="button" class="button soft" data-action="close-dialog" autofocus>${esc(t("Cancel"))}</button>
+      <button type="button" class="button danger" data-confirm-removal="${id}">${esc(t("Remove profile"))}</button>
     </div>`);
 }
 
@@ -661,13 +786,13 @@ function locationAction(action, state) {
   }
   const { lat, lng, tz, label } = state.manual;
   if (!lat.trim() || !lng.trim() || !tz.trim()) {
-    report(new Error('Enter latitude, longitude, and an IANA time zone.'), null);
+    report(new Error(t("Enter latitude, longitude, and an IANA time zone.")), null);
     return;
   }
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    report(new Error('Latitude must be between -90 and 90, and longitude must be between -180 and 180.'), null);
+    report(new Error(t("Latitude must be between -90 and 90, and longitude must be between -180 and 180.")), null);
     return;
   }
   return resolveLocation(state, { lat: latitude, lng: longitude, tz: normalizeTimeZone(tz.trim()), label: label.trim() || undefined });
@@ -700,8 +825,30 @@ document.addEventListener('click', event => {
     const fromPreview = Boolean(control.closest('#rule-preview'));
     const current = (fromPreview ? previewDay : viewData?.day)?.slots[Number(slot)];
     const profile = fromPreview ? profileToEdit() : activeProfile();
-    if (current && profile) showDialog('Time slot', `<div class="window-dialog">${badge(current.status)}
-      <strong>${range(current.from, current.to, profile.timezone, clock)}</strong><p>${esc(current.explanation)}</p></div>`);
+    if (current && profile) showDialog(t('Time slot'), `<div class="window-dialog">${badge(current.status)}
+      <strong>${range(current.from, current.to, profile.timezone, clock)}</strong><p>${esc(timingExplanation(current))}</p>
+      ${current.status === 'GOOD' && !fromPreview ? calendarActions({
+        title: t('Good Muhurat window'), location: profile.locationLabel, description: timingExplanation(current), from: current.from, to: current.to,
+      }) : ''}</div>`);
+  }
+  if (control.dataset.festival !== undefined) {
+    const data = viewData?.calendar || viewData?.day;
+    const festival = data?.festivals?.[Number(control.dataset.festival)];
+    if (festival) {
+      const name = t(festival.localizedNames?.[locale()] || festival.localizedNames?.en || festival.name);
+      showDialog(name, `<p>${esc(t(festival.description))}</p>${calendarActions({
+        title: name, date: festival.date, description: t(festival.description), location: activeProfile()?.locationLabel,
+      })}`);
+    }
+  }
+  if (information[action]) showDialog(t(information[action][0]), infoMarkup(action));
+  if (action === 'contact') showDialog(t('Contact'), contactMarkup());
+  if (action === 'share-summary') showShareSummary();
+  if (action === 'copy-summary' || action === 'download-summary') void shareSummary(action);
+  if (action === 'reminders') showDialog(t('Browser reminders'), reminderControls());
+  if (action === 'clear-reminders') {
+    clearReminders();
+    dialog.querySelector('[data-reminder-status]').textContent = t('Reminders canceled.');
   }
   if (action === 'retry') { const retry = failure?.retry; clearError(); void retry?.(); }
   if (action === 'close-dialog') dialog.close();
@@ -777,6 +924,8 @@ function startGoogleSso() {
         persistAuthHints(auth);
         authHint = Boolean(auth?.authenticated);
         session = await api('/profiles');
+        clearReminders();
+        if (activeProfile()?.languageCode) setLocale(activeProfile().languageCode);
         try { sessionStorage.removeItem('goodtime-guest'); } catch { /* Optional. */ }
         guestMode = false;
         loginBusy = false;
@@ -806,6 +955,7 @@ async function logoutGoogleSso() {
     persistAuthHints(auth);
     authHint = false;
     session = await api('/profiles');
+    clearReminders();
     drafts.clear();
     selectedProfileId = undefined;
     viewData = null;
@@ -847,16 +997,36 @@ document.addEventListener('keydown', event => {
 
 document.addEventListener('change', event => {
   const field = event.target;
+  if (field.hasAttribute('data-ui-language')) {
+    setLocale(field.value);
+    render();
+    document.querySelector('[data-ui-language]')?.focus();
+  }
   if (field.id === 'active-profile') void activate(field.value);
   if (field.id === 'keep-aligned') keepSignedIn = field.checked;
   if (field.id === 'window-filter') { filter = field.value; render(); }
   if (field.hasAttribute('data-panchang-date') && validDate(field.value)) openView(`#panchang/${field.value}`);
+  if (field.hasAttribute('data-calendar-month') && validDate(field.value + '-01') && field.value !== calendarMonth) {
+    calendarMonth = field.value;
+    calendarDate = undefined;
+    clearError();
+    void loadView();
+  }
   if (field.form?.dataset.form === 'wizard' && wizard.step === 1 && ['day', 'month', 'year'].includes(field.name)) {
     clearError();
     wizard.birthWindow = 'unknown';
     void birthLookup(wizard);
   }
+  if (field.form?.dataset.form === 'wizard' && field.name === 'languageCode') {
+    setLocale(field.value);
+    render();
+    main.querySelector('[name="languageCode"]')?.focus();
+  }
   if (field.form?.dataset.form === 'settings') {
+    if (field.name === 'languageCode') {
+      render();
+      main.querySelector('[name="languageCode"]')?.focus();
+    }
     if (field.name === 'clock') {
       clock = field.value;
       try { localStorage.setItem('goodtime-clock-format', clock); } catch { /* No profile data is stored locally. */ }
@@ -875,6 +1045,9 @@ document.addEventListener('submit', event => {
   event.preventDefault();
   if (kind === 'wizard') void submitWizard();
   if (kind === 'settings') void saveSettings();
+  if (kind === 'contact') void submitContact(event.target);
+  if (kind === 'finder') void runFinder(event.target);
+  if (kind === 'reminders') void submitReminders(event.target);
 });
 
 dialog.addEventListener('close', () => {

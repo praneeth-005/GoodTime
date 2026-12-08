@@ -44,14 +44,14 @@ public class LocationService {
         ZoneId zone;
         if (!denied && request.tz() != null && !request.tz().isBlank()) zone = zone(request.tz());
         else if (!coordinates) zone = zone(origin.zone().getId());
-        else if ("India".equals(detected.country())) zone = ZoneId.of("Asia/Kolkata");
+        else if (detected.timezone() != null && ZoneId.getAvailableZoneIds().contains(detected.timezone())) zone = zone(detected.timezone());
         else zone = zone(null);
 
         String requested = request.tradition();
         boolean automatic = requested != null && requested.strip().equalsIgnoreCase("AUTO");
         Tradition tradition = automatic ? null : Tradition.parse(requested);
         if (tradition == null && !automatic && traditionOverride && base != null) tradition = base.tradition();
-        if (tradition == null) tradition = defaultTradition(detected.state());
+        if (tradition == null) tradition = "India".equals(detected.country()) ? defaultTradition(detected.state()) : Tradition.GENERAL;
 
         String label = detected.name();
         if (denied) label = origin.label();

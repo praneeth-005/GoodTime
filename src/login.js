@@ -1,4 +1,6 @@
+import { t } from './i18n.js';
 import { esc } from './views.js';
+import { languagePicker } from './i18n.js';
 import './login.css';
 
 const googleIcon = `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
@@ -19,40 +21,40 @@ export function loginView({ auth, busy, error, notice, keepSignedIn }) {
   const user = auth?.user;
 
   const rightPanel = user
-    ? `<div class="login-pill verified"><span class="login-pill-dot"></span>ALIGNMENT VERIFIED</div>
-       <h1 class="login-heading">Ephemeris Ready</h1>
-       <p class="login-subtitle">Your session is active. Your daily Panchang, natal star, and planetary windows are synced.</p>
+    ? `<div class="login-pill verified"><span class="login-pill-dot"></span>${esc(t("ALIGNMENT VERIFIED"))}</div>
+       <h1 class="login-heading">${esc(t("Ephemeris Ready"))}</h1>
+       <p class="login-subtitle">${esc(t("Your session is active. Your daily Panchang, natal star, and planetary windows are synced."))}</p>
        <div class="login-account-box">
          ${user.avatarUrl ? `<img class="login-account-avatar" src="${esc(user.avatarUrl)}" alt="">` : ''}
          <div>
-           <div class="login-account-label">Signed in as</div>
+           <div class="login-account-label">${esc(t("Signed in as"))}</div>
            <div class="login-account-email">${esc(user.email)}</div>
          </div>
        </div>
        <div class="login-actions-stack">
-         <a class="btn-sso-google" href="#today">Open Today’s Timings</a>
+         <a class="btn-sso-google" href="#today">${esc(t("Open Today’s Timings"))}</a>
          <button type="button" class="btn-login-secondary" data-action="google-logout" ${busy ? 'disabled' : ''}>
-           Sign out / Switch Google account
+           ${esc(t("Sign out / Switch Google account"))}
          </button>
        </div>`
-    : `<h1 class="login-heading">Welcome back</h1>
-       <p class="login-subtitle">Sign in or sign up with Google to access your daily ephemeris and transit windows.</p>
-       ${error ? `<div class="login-alert error" role="alert"><span>${esc(error)}</span></div>` : ''}
-       ${notice ? `<div class="login-alert notice" role="status"><span>${esc(notice)}</span>
-         <button type="button" class="login-alert-close" data-action="dismiss-login-notice" aria-label="Dismiss notice">×</button></div>` : ''}
+    : `<h1 class="login-heading">${esc(t("Welcome back"))}</h1>
+       <p class="login-subtitle">${esc(t("Sign in or sign up with Google to access your daily ephemeris and transit windows."))}</p>
+       ${error ? `<div class="login-alert error" role="alert"><span>${esc(t(error))}</span></div>` : ''}
+       ${notice ? `<div class="login-alert notice" role="status"><span>${esc(t(notice))}</span>
+         <button type="button" class="login-alert-close" data-action="dismiss-login-notice" aria-label="${esc(t("Dismiss notice"))}">×</button></div>` : ''}
        <div class="login-keep-row">
          <label class="login-checkbox">
            <input type="checkbox" id="keep-aligned" name="keepSignedIn" ${keepSignedIn ? 'checked' : ''}>
-           <span>Keep me aligned</span>
+           <span>${esc(t("Keep me aligned"))}</span>
          </label>
        </div>
        <button type="button" class="btn-sso-google" data-action="google-sso" ${busy ? 'disabled' : ''}>
          <span class="google-badge">${googleIcon}</span>
-         <span>${busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+         <span>${esc(t(busy ? 'Connecting to Google…' : 'Continue with Google'))}</span>
        </button>
-       <div class="login-divider">or</div>
+       <div class="login-divider">${esc(t("or"))}</div>
        <button type="button" class="btn-login-secondary" data-action="continue-guest">
-         Continue as guest
+         ${esc(t("Continue as guest"))}
        </button>`;
 
 const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -81,18 +83,19 @@ const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" prese
 
   return `<div class="login-ambient">
     ${lowPolyBackdrop}
-    <section class="split-card" aria-label="Goodtime sign in">
+    <section class="split-card" aria-label="${esc(t("Goodtime sign in"))}">
       <div class="login-art">
         <canvas class="login-canvas" aria-hidden="true"></canvas>
         <div class="login-brand">
           ${brandLogo}
           <div>
             <div class="login-brand-name">GOODTIME</div>
-            <div class="login-brand-sub">PANCHANG &amp; EPHEMERIS</div>
+            <div class="login-brand-sub">${esc(t("PANCHANG & EPHEMERIS"))}</div>
           </div>
         </div>
       </div>
       <div class="login-panel">
+        <div class="login-language">${languagePicker()}</div>
         ${rightPanel}
       </div>
     </section>

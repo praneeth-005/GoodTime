@@ -6,6 +6,7 @@ import com.goodtime.backend.repository.PanchangCacheRepository;
 import java.math.*;
 import java.time.*;
 import java.util.List;
+import java.util.concurrent.atomic.LongAdder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +17,10 @@ public class PanchangService {
     private final PanchangEngine engine;
     private final PanchangCacheRepository cache;
     private final Clock clock;
+    private final LongAdder hits = new LongAdder();
+    private final LongAdder misses = new LongAdder();
+
+    public record CacheStats(long hits, long misses, double hitRate) {}
 
     public PanchangService(PanchangEngine engine, PanchangCacheRepository cache, Clock clock) {
         this.engine = engine;
@@ -36,7 +41,11 @@ public class PanchangService {
         String zone = place.zone().getId();
         Tradition tradition = place.tradition();
         var hit = cache.findByPanchangDateAndLatGridAndLngGridAndTimezoneAndTradition(date, lat, lng, zone, tradition);
-        if (hit.isPresent()) return hit.get().payload();
+        if (hit.isPresent()) {
+            hits.increment();
+            return hit.get().payload();
+        }
+        misses.increment();
         // Compute at the lattice point so requests sharing the key always produce the same payload.
         var grid = new Place(lat.doubleValue(), lng.doubleValue(), place.zone(), place.label(), tradition);
         DailyPanchang payload = engine.calculate(date, grid);
@@ -46,6 +55,12 @@ public class PanchangService {
             return cache.findByPanchangDateAndLatGridAndLngGridAndTimezoneAndTradition(date, lat, lng, zone, tradition)
                     .map(PanchangCache::payload).orElseThrow(() -> race);
         }
+    }
+
+    public CacheStats cacheStats() {
+        long found = hits.sum();
+        long computed = misses.sum();
+        return new CacheStats(found, computed, found + computed == 0 ? 0 : (double) found / (found + computed));
     }
 
     public static void validateDate(LocalDate date) {

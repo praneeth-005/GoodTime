@@ -18,10 +18,12 @@ public class VisitorFilter extends OncePerRequestFilter {
     public static final String ATTRIBUTE = "goodtimeVisitor";
     private static final String COOKIE = "gt_visitor_id";
     private final VisitorService sessions;
+    private final RequestLimits limits;
     private final boolean secure;
 
-    public VisitorFilter(VisitorService sessions, @Value("${goodtime.secure-cookie}") boolean secure) {
+    public VisitorFilter(VisitorService sessions, RequestLimits limits, @Value("${goodtime.secure-cookie}") boolean secure) {
         this.sessions = sessions;
+        this.limits = limits;
         this.secure = secure;
     }
 
@@ -34,10 +36,19 @@ public class VisitorFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        var policy = limits.policy(request);
+        if (policy != null && !limits.allow(policy, request.getRemoteAddr(), false)) {
+            limits.reject(response);
+            return;
+        }
         String cookie = request.getCookies() == null ? null : Arrays.stream(request.getCookies())
                 .filter(item -> COOKIE.equals(item.getName())).map(Cookie::getValue).findFirst().orElse(null);
         String header = request.getHeader(HEADER);
         Visitor visitor = sessions.session(header == null || header.isBlank() ? cookie : header);
+        if (policy != null && !limits.allow(policy, visitor.id().toString(), true)) {
+            limits.reject(response);
+            return;
+        }
         request.setAttribute(ATTRIBUTE, visitor);
         response.setHeader(HEADER, visitor.token());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");

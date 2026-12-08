@@ -6,9 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.goodtime.backend.repository.*;
+import com.goodtime.backend.service.GoogleTokenVerifier;
 import jakarta.servlet.http.Cookie;
 import java.time.*;
 import java.math.BigDecimal;
+import java.util.UUID;
 import com.goodtime.backend.domain.Tradition;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +20,12 @@ import org.springframework.context.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(properties = {"goodtime.google-client-id=test-google-client", "goodtime.admin-stats-token=test-admin-token"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ApiIntegrationTest {
@@ -34,6 +37,7 @@ class ApiIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PanchangCacheRepository cache;
     @Autowired ContactRepository contacts;
+    @MockitoBean GoogleTokenVerifier google;
 
     @TestConfiguration
     static class FixedTime {
@@ -130,7 +134,7 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/v1/calendar/2026/11").param("lang", "hi")
                         .param("lat", "16.5730").param("lng", "80.3575").param("tz", "Asia/Kolkata"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.days.length()").value(30))
-                .andExpect(jsonPath("$.festivals[0].name").value("दीपावली"));
+                .andExpect(jsonPath("$.festivals[*].name", org.hamcrest.Matchers.hasItem("दीपावली")));
         mvc.perform(get("/api/v1/muhurat/now")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/muhurat/now").param("lat", "16.5730").param("lng", "80.3575").param("tz", "Asia/Kolkata"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").exists()).andExpect(jsonPath("$.next.status").exists())
@@ -138,7 +142,7 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.nextTransitionAt").isString()).andExpect(jsonPath("$.remainingMinutes").isNumber());
         mvc.perform(get("/api/v1/muhurat/timeline").param("startDate", "2026-11-08").param("days", "1")
                         .param("lat", "16.5730").param("lng", "80.3575").param("tz", "Asia/Kolkata"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.timeline[0].festivals[0].name").value("Diwali"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.timeline[0].festivals[*].name", org.hamcrest.Matchers.hasItem("Diwali")));
         mvc.perform(get("/api/v1/panchang/nakshatra-windows").param("dob", "2025-12-06")
                         .param("lat", "16.5730").param("lng", "80.3575").param("tz", "Asia/Kolkata"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.windows[0].rashi").exists());
@@ -195,5 +199,85 @@ class ApiIntegrationTest {
                                 "location", java.util.Map.of("lat", 16.573, "lng", 80.3575, "tz", "Asia/Kolkata")))))
                 .andExpect(status().isCreated()).andReturn().getResponse();
         return json.readTree(response.getContentAsString()).get("id").asText();
+    }
+
+    @Test
+    void googleSignInMergesGuestProfilesAndKeepsTheAccountActiveProfile() throws Exception {
+        String original = guestToken();
+        String originalProfile = create(original, "Account profile");
+        org.mockito.Mockito.when(google.verifyAccessToken("valid-google-token", "test-google-client"))
+                .thenReturn(new GoogleTokenVerifier.VerifiedUser("profile-merge-" + UUID.randomUUID(), "profile-merge@example.com", "Account", null));
+        String account = googleSignIn(original);
+        assertThat(account).isNotEqualTo(original);
+        String guest = guestToken();
+        String imported = create(guest, "Guest profile");
+        assertThat(googleSignIn(guest)).isEqualTo(account);
+        assertThat(googleSignIn(guest)).isEqualTo(account);
+        mvc.perform(get("/api/v1/profiles").header(HEADER, account))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeProfileId").value(originalProfile))
+                .andExpect(jsonPath("$.profiles.length()").value(2))
+                .andExpect(jsonPath("$.profiles[*].id", org.hamcrest.Matchers.hasItem(imported)));
+        mvc.perform(get("/api/v1/profiles").header(HEADER, guest))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.profiles").isEmpty());
+    }
+
+    @Test
+    void globalPlacesAndFutureObservancesAreAvailable() throws Exception {
+        mvc.perform(get("/api/v1/location/search").param("q", "Toronto"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].label").value("Toronto, Ontario, Canada"))
+                .andExpect(jsonPath("$[0].timezone").value("America/Toronto"));
+        mvc.perform(post("/api/v1/location/resolve").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\":43.65348,\"longitude\":-79.38393}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.country").value("Canada"))
+                .andExpect(jsonPath("$.timezone").value("America/Toronto"));
+        mvc.perform(get("/api/v1/calendar/2028/10").param("lat", "28.61").param("lng", "77.21").param("tz", "Asia/Kolkata"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.festivals[?(@.name == 'Diwali')].date",
+                        org.hamcrest.Matchers.hasItem("2028-10-17")))
+                .andExpect(jsonPath("$.festivals[*].name", org.hamcrest.Matchers.hasItems("Ekadashi", "Pradosham",
+                        "Purnima", "Sankashti Chaturthi", "Amavasya")));
+    }
+
+    @Test
+    void finderRanksFutureWindowsAndStatsRequireAuthorization() throws Exception {
+        String guest = guestToken();
+        String profile = create(guest, "Finder profile");
+        var response = mvc.perform(get("/api/v1/muhurat/finder").header(HEADER, guest)
+                        .param("activity", "TRAVEL").param("days", "7").param("profileId", profile))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.windows").isNotEmpty())
+                .andReturn().getResponse();
+        int last = 100;
+        for (var window : json.readTree(response.getContentAsString()).get("windows")) {
+            assertThat(Instant.parse(window.get("from").asText())).isAfterOrEqualTo(Instant.parse("2026-12-06T14:00:00Z"));
+            assertThat(window.get("score").asInt()).isBetween(0, last);
+            last = window.get("score").asInt();
+        }
+        mvc.perform(get("/api/admin/stats")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer test-admin-token")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.googleAccounts").isNumber()).andExpect(jsonPath("$.panchangCache.hitRate").isNumber());
+    }
+
+    @Test
+    void contactsAreLimitedPerVisitorAndIp() throws Exception {
+        String guest = guestToken();
+        for (int i = 0; i < 21; i++) {
+            var request = post("/api/v1/contact").with(item -> { item.setRemoteAddr("192.0.2.43"); return item; })
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"invalid\",\"message\":\"\"}");
+            if (i < 4) request.header(HEADER, guest);
+            var result = mvc.perform(request);
+            if (i == 3 || i == 20) result.andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+            else result.andExpect(status().isBadRequest());
+        }
+    }
+
+    private String guestToken() throws Exception {
+        return mvc.perform(get("/api/v1/profiles")).andReturn().getResponse().getHeader(HEADER);
+    }
+
+    private String googleSignIn(String token) throws Exception {
+        return mvc.perform(post("/api/v1/auth/google").header(HEADER, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accessToken\":\"valid-google-token\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.authenticated").value(true))
+                .andReturn().getResponse().getHeader(HEADER);
     }
 }

@@ -1,3 +1,5 @@
+import { locale, t } from './i18n.js';
+
 export const statuses = { GOOD: ['Good', 'good'], OKAY: ['Okay', 'okay'], NOT_GOOD: ['Not Good', 'bad'] };
 export const ruleChoices = { NOT_USED: 'Not Used', OKAY: 'Okay', NOT_GOOD: 'Not Good' };
 export const rules = [
@@ -37,12 +39,12 @@ export function shiftMonth(month, amount) {
 }
 
 export function dateLabel(date, options = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) {
-  return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+  return new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 }
 
 export function timeLabel(instant, zone, clock = '12', withDate = false, seconds = false) {
-  if (instant == null) return 'Unavailable';
-  return new Intl.DateTimeFormat('en-US', {
+  if (instant == null) return t('Unavailable');
+  return new Intl.DateTimeFormat(locale(), {
     timeZone: zone, hour: 'numeric', minute: '2-digit', hourCycle: clock === '24' ? 'h23' : 'h12',
     ...(seconds ? { second: '2-digit' } : {}),
     ...(withDate ? { month: 'short', day: 'numeric' } : {}),

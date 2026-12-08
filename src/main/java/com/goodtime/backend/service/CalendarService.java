@@ -23,7 +23,7 @@ public class CalendarService {
         if (month < 1 || month > 12 || year < 1900 || year > 2100) throw new IllegalArgumentException("Invalid calendar year or month.");
         YearMonth period = YearMonth.of(year, month);
         TimingService.Context context = timing.context(visitor, profileId, location, null, null);
-        var observations = festivals.between(period.atDay(1), period.atEndOfMonth(), context.location().place().tradition(),
+        var observations = festivals.between(period.atDay(1), period.atEndOfMonth(), context.location().place(),
                 language == null ? context.language() : language);
         var byDate = observations.stream().collect(Collectors.groupingBy(TimingDtos.Observance::date));
         var days = IntStream.rangeClosed(1, period.lengthOfMonth()).mapToObj(day -> {

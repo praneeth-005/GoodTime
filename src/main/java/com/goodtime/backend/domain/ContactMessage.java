@@ -2,6 +2,7 @@ package com.goodtime.backend.domain;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "contact_messages")
@@ -13,17 +14,16 @@ public class ContactMessage {
     private String email;
     @Column(nullable = false, columnDefinition = "text")
     private String message;
-    @Column(length = 64)
-    private String visitorToken;
+    private UUID visitorId;
     @Column(nullable = false)
     private Instant createdAt;
 
     protected ContactMessage() {}
 
-    public ContactMessage(String email, String message, String token, Instant now) {
+    public ContactMessage(String email, String message, UUID visitorId, Instant now) {
         this.email = email;
         this.message = message;
-        visitorToken = token;
+        this.visitorId = visitorId;
         createdAt = now;
     }
 

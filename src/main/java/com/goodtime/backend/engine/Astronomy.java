@@ -127,6 +127,41 @@ public final class Astronomy {
         return new SolarEvents(sunrise, sunset);
     }
 
+    public Instant moonrise(LocalDate date, Place place) {
+        Instant start = date.atStartOfDay(place.zone()).toInstant();
+        Instant end = date.plusDays(1).atStartOfDay(place.zone()).toInstant();
+        double prior = moonAltitude(start, place);
+        for (Instant from = start; from.isBefore(end); ) {
+            Instant to = earlier(from.plusSeconds(1200), end);
+            double next = moonAltitude(to, place);
+            if (prior < 0.125 && next >= 0.125) {
+                Instant rise = boundary(from, to, point -> moonAltitude(point, place) >= 0.125);
+                return rise.isBefore(end) ? rise : null;
+            }
+            from = to;
+            prior = next;
+        }
+        return null;
+    }
+
+    private double moonAltitude(Instant instant, Place place) {
+        double t = centuries(instant);
+        double f = normalize(93.272095 + 483202.0175233 * t);
+        double d = normalize(297.8501921 + 445267.1114034 * t);
+        double mp = normalize(134.9633964 + 477198.8675055 * t);
+        // Dominant lunar latitude terms. The observance uses the date of moonrise.
+        double latitude = 5.128 * sin(f) + .281 * sin(mp + f) + .278 * sin(mp - f)
+                + .173 * sin(2 * d - f) + .055 * sin(2 * d + f - mp);
+        double longitude = moonLongitude(instant);
+        double e = 23.4393 - .0130 * t;
+        double declination = Math.asin(sin(latitude) * cos(e) + cos(latitude) * sin(e) * sin(longitude));
+        double ascension = Math.toDegrees(Math.atan2(sin(longitude) * cos(e) - Math.tan(Math.toRadians(latitude)) * sin(e), cos(longitude)));
+        double days = instant.getEpochSecond() / 86400.0 + UNIX_EPOCH_JD - J2000;
+        double hour = normalize(280.46061837 + 360.98564736629 * days + place.longitude() - ascension);
+        return Math.toDegrees(Math.asin(sin(place.latitude()) * Math.sin(declination)
+                + cos(place.latitude()) * Math.cos(declination) * cos(hour)));
+    }
+
     private static double altitude(Instant instant, Place place) {
         Solar solar = solar(centuries(instant));
         double utcMinutes = Math.floorMod(instant.getEpochSecond(), 86400) / 60.0;

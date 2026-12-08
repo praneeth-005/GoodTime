@@ -64,6 +64,7 @@ curl -b goodtime.cookies -H 'Content-Type: application/json' \
 
 curl -b goodtime.cookies "$API/muhurat/now"
 curl -b goodtime.cookies "$API/muhurat/timeline?startDate=2026-12-06&days=3&page=1"
+curl -b goodtime.cookies "$API/muhurat/finder?activity=TRAVEL&days=14"
 curl -b goodtime.cookies -H 'Content-Type: application/json' \
   -d '{"startDate":"2026-12-06","days":1,"rules":{"rahu":"NOT_USED","yama":"OKAY"}}' \
   "$API/muhurat/timeline/preview"
@@ -82,7 +83,7 @@ The cookie file contains an active session and can be deleted after trying the e
 | --- | --- |
 | Profiles | `GET /profiles`, `POST /profiles`, `PUT /profiles/{id}`, `POST /profiles/{id}/activate`, `DELETE /profiles/{id}` |
 | Panchang and location | `GET /panchang/nakshatra-windows`, `POST /location/resolve`, `GET /location/search?q=Rajahmundry` |
-| Muhurat | `GET /muhurat/now`, `GET /muhurat/timeline`, `POST /muhurat/timeline/preview` |
+| Muhurat | `GET /muhurat/now`, `GET /muhurat/timeline`, `POST /muhurat/timeline/preview`, `GET /muhurat/finder` |
 | Calendar | `GET /calendar/{year}/{month}` |
 | Reference data | `GET /meta/languages`, `GET /meta/nakshatras`, `GET /meta/traditions`, `GET /meta/color-guide` |
 | Feedback | `POST /contact` |
@@ -95,20 +96,40 @@ All paths in the table are relative to `/api/v1`. Timing calls require a saved p
 - The engine uses NOAA/Meeus solar equations, the standard 0.833° apparent sunrise threshold, Meeus lunar longitude terms, and a J2000-based approximation to the Lahiri ayanamsha. The lunar coordinates are geocentric, so birth coordinates resolve the time zone and the local civil date. Rashi splits can occur inside the same Nakshatra. Calendar metadata follows an amanta lunar month and is anchored at sunrise when available. [NOAA solar equations](https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF) · [Meeus lunar coefficients reference](https://github.com/architest/pymeeus/blob/master/pymeeus/Moon.py) · [Rashtriya Panchang](https://packolkata.imd.gov.in/panchang/en/preface)
 - Durmuhurtham and Varjyam take precedence. Enabled adverse profile rules and adverse regional slots come next. A profile rule set to Okay limits the overlapping time to Okay. Amrutha, favorable Choghadiya or Gowri, and favorable slot-level Tarabala can elevate the remaining time. The rules can differ from an individual almanac. [Choghadiya reference](https://ssdspurohitmandal.org.za/wp-content/uploads/2025/07/PanchangChogadia2026Final.pdf) · [Gowri table](https://galaxyoftools.com/gowri-panchangam/) · [Lunar timing and Tarabala tables](https://udaya.app/method/)
 - The JSONB cache stores shared astronomical and base Panchang results per civil date, two-decimal coordinate grid, time zone, and tradition. It contains no birth details or profile-specific decisions. Clear or version the stored rows through a migration when changing the calculation model.
-- Location resolution requires coordinates and an IANA time zone. A visitor who denies browser location can explicitly choose the labeled Amaravati fallback, which is flagged on the saved profile. The calendar provides curated major observances for 2025–2027, including selected regional observances. Other years still show calculated daily data. Localized festival names fall back to English when a translation is missing. Nakshatra names are available in Hindi, Telugu, Tamil, and English. The color guide labels cover all 12 supported languages, with descriptions in English. [IMD festival reference](https://packolkata.imd.gov.in/panchang/en/festivals) · [2025 observances](https://www.drikpanchang.com/calendars/hindu/hinducalendar.html?year=2025) · [2027 observances](https://www.drikpanchang.com/calendars/hindu/hinducalendar.html?year=2027)
+- Festival calculations cover 1900–2100 and use local tithi transitions, sunrise, evening, or approximate moonrise depending on the observance. Regional calendars can use additional rules. The 2025–2027 curated dates take precedence when a calculated occurrence matches the same observance within two days. [IMD festival reference](https://packolkata.imd.gov.in/panchang/en/festivals) · [2028 Delhi Diwali reference](https://www.drikpanchang.com/festivals/lakshmipuja/festivals-lakshmipuja-timings.html?geoname-id=1261481&year=2028)
+- The finder uses the active profile’s Good intervals, splits them at Tithi and Nakshatra transitions, and ranks them by activity preferences, Amrutha Gadiyalu, and duration. The activity choices are `PURCHASE`, `JOB`, `TRAVEL`, `BUSINESS`, `MARRIAGE`, and `HOUSEWARMING`. The results are a planning shortlist. Wedding and housewarming traditions can require additional chart or ceremony rules.
 
 ## Location data
 
-Goodtime labels coordinates in India using the nearest listed town within 20 km in the detected state. Where no town is listed nearby, it displays the state. City search includes aliases such as Rajahmundry and matches the same catalog. The catalog is an India subset of GeoNames `cities500` combined with the GeoNames `admin1CodesASCII` catalog. It retains names and aliases, state, coordinates, and population under Creative Commons Attribution 4.0. PostgreSQL caches reverse results by a 0.001° coordinate grid and caches matching search queries. Coordinates stay on the Goodtime backend during location resolution. [GeoNames data and license](https://download.geonames.org/export/dump/readme.txt)
+Goodtime labels coordinates in India using the nearest listed town within 20 km in the detected state, or displays the state. Elsewhere it uses the nearest listed place within 35 km. Remote locations can display coordinates and need an explicit IANA time zone if there is no match. Browser location always supplies the browser’s IANA zone. A visitor can explicitly select Amaravati when declining location permission.
+
+The search catalog combines GeoNames `cities500` and `admin1CodesASCII`. It includes Indian aliases and worldwide place names and their ASCII spellings, administrative regions, country codes, coordinates, population, and time zones. The world subset retains places with at least 1,500 residents plus administrative centers and capitals. The dataset is distributed under Creative Commons Attribution 4.0. PostgreSQL caches reverse results by a 0.001° grid and caches successful search queries. Coordinates stay on the Goodtime backend during resolution. [GeoNames data and license](https://download.geonames.org/export/dump/readme.txt)
 
 The bundled polygons are adapted from geoBoundaries India ADM1, originally from the DataMeet India community. The app retains state names and polygons and rounds boundary vertices to five decimal places. The dataset is licensed under Creative Commons Attribution 2.5 India. [DataMeet India state boundaries and license](https://projects.datameet.org/maps/states/) · [geoBoundaries source snapshot](https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM1/geoBoundaries-IND-ADM1_simplified.geojson)
 
 Andhra Pradesh and Telangana default to Telugu Panchang. Profiles can choose another tradition or select **Automatic (based on location)** to restore the regional default.
 
+## Planning and feedback
+
+Use **Muhurat Finder** to rank the next 7–30 days for an activity. Good slots and festivals have calendar export actions. Good slots use UTC start and end times, and festivals use all-day dates. **Share daily summary** generates a PNG or copyable summary with the event location’s time and a recipient time zone. **Browser reminders** schedule the remaining Rahu Kalam and Varjyam periods for today and tomorrow. Allow notifications and keep that tab open.
+
+The footer includes **Contact**, **About**, **FAQ**, **Privacy**, and the interface language selector. The 12 language catalogs are bundled with the app. Place names follow the location directory, and profile names are user-entered. Google sign-in moves guest profiles into the signed-in account and preserves that account’s active profile when it already has one.
+
+## Production operations
+
+- `GET /api/ready` checks database readiness. Configure a high-entropy `GOODTIME_ADMIN_STATS_TOKEN` as a server secret to enable `GET /api/admin/stats`. Send the token in the `Authorization: Bearer <token>` header. The endpoint returns aggregate visitor and Google account counts and Panchang cache size, hits, misses, and hit rate. The hit counters reset when the API process restarts.
+- Each API instance enforces per-minute IP and visitor limits for contact, place search, Google sign-in, and the finder. Clients get HTTP 429 with `Retry-After` when either quota is exhausted. The IP limit uses the address resolved by the server’s trusted proxy configuration. Verify proxy forwarding before scaling or changing the ingress.
+- `fly.toml` disables Fly Proxy autostop for `goodtime-api`. Always-on service still depends on the Fly organization’s billing and resource limits. A Fly organization admin can manage payment methods in its billing dashboard. [Fly autostop settings](https://fly.io/docs/launch/autostop-autostart/) · [Fly billing dashboard](https://fly.io/dashboard/personal/billing)
+
 ## Tests
 
 ```sh
 mvn test
+npm test
+npx playwright install chromium
+npm run test:e2e
 ```
 
 Integration tests use a PostgreSQL 16 Testcontainer when Docker is available. Without Docker they run the Flyway migrations against the test-scoped H2 database in PostgreSQL mode. To run them against an isolated PostgreSQL database you manage, set `GOODTIME_TEST_DB_URL`, `GOODTIME_TEST_DB_USER`, and `GOODTIME_TEST_DB_PASSWORD`. Use a dedicated test database because the suite creates schema and records. Unit tests cover solar events, weekday timing windows, lunar boundaries, daylight-saving days, and rule precedence.
+
+Vitest covers civil dates, geolocation, and API requests. Playwright runs against the local app via `npm run dev` and exercises the SPA in Chromium. Set `PLAYWRIGHT_BASE_URL` to use another running development instance.

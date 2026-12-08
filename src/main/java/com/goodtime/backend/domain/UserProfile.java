@@ -76,6 +76,7 @@ public class UserProfile {
     }
 
     public UUID id() { return id; }
+    public void transferTo(UUID owner) { visitorId = owner; }
     public String profileName() { return profileName; }
     public String languageCode() { return languageCode; }
     public LocalDate dob() { return dob; }

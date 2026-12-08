@@ -1,8 +1,12 @@
 package com.goodtime.backend.config;
 
 import com.goodtime.backend.domain.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.time.ZoneId;
 import java.util.*;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,10 +26,23 @@ public class ReferenceData {
 
     public static final Place FALLBACK = place(16.5730, 80.3575, "Asia/Kolkata", "Amaravati, India", Tradition.TELUGU);
 
-    private static final Map<String, String[]> STAR_NAMES = Map.of(
-            "hi", "अश्विनी,भरणी,कृत्तिका,रोहिणी,मृगशिरा,आर्द्रा,पुनर्वसु,पुष्य,आश्लेषा,मघा,पूर्व फाल्गुनी,उत्तर फाल्गुनी,हस्त,चित्रा,स्वाती,विशाखा,अनुराधा,ज्येष्ठा,मूल,पूर्व आषाढ़ा,उत्तर आषाढ़ा,श्रवण,धनिष्ठा,शतभिषा,पूर्व भाद्रपद,उत्तर भाद्रपद,रेवती".split(","),
-            "te", "అశ్విని,భరణి,కృత్తిక,రోహిణి,మృగశిర,ఆర్ద్ర,పునర్వసు,పుష్యమి,ఆశ్లేష,మఖ,పుబ్బ,ఉత్తర,హస్త,చిత్త,స్వాతి,విశాఖ,అనూరాధ,జ్యేష్ఠ,మూల,పూర్వాషాఢ,ఉత్తరాషాఢ,శ్రవణం,ధనిష్ఠ,శతభిషం,పూర్వాభాద్ర,ఉత్తరాభాద్ర,రేవతి".split(","),
-            "ta", "அசுவினி,பரணி,கார்த்திகை,ரோகிணி,மிருகசீரிடம்,திருவாதிரை,புனர்பூசம்,பூசம்,ஆயில்யம்,மகம்,பூரம்,உத்திரம்,அஸ்தம்,சித்திரை,சுவாதி,விசாகம்,அனுஷம்,கேட்டை,மூலம்,பூராடம்,உத்திராடம்,திருவோணம்,அவிட்டம்,சதயம்,பூரட்டாதி,உத்திரட்டாதி,ரேவதி".split(","));
+    private final Map<String, List<String>> starNames;
+    private final Map<String, Map<String, String>> translations;
+
+    public ReferenceData(ObjectMapper mapper) throws IOException {
+        try (var input = new ClassPathResource("geography/nakshatras.json").getInputStream()) {
+            starNames = mapper.readValue(input, new TypeReference<>() {});
+        }
+        try (var input = new ClassPathResource("i18n/ui.json").getInputStream()) {
+            translations = mapper.readValue(input, new TypeReference<>() {});
+        }
+    }
+
+    public Map<String, String> translations(String english) {
+        var names = new HashMap<>(translations.getOrDefault(english, Map.of()));
+        names.put("en", english);
+        return Map.copyOf(names);
+    }
 
     private static final Map<String, List<String>> COLOR_NAMES = Map.ofEntries(
             Map.entry("hi", List.of("शुभ", "सामान्य", "अशुभ")), Map.entry("te", List.of("మంచి", "పర్వాలేదు", "అనుకూలం కాదు")),
@@ -53,9 +70,9 @@ public class ReferenceData {
     }
 
     public List<Star> nakshatras(String requestedLanguage) {
-        String[] names = STAR_NAMES.get(language(requestedLanguage));
+        var names = starNames.get(language(requestedLanguage));
         return Arrays.stream(Nakshatra.values()).filter(star -> star != Nakshatra.UNKNOWN)
-                .map(star -> new Star(star.name(), star.ordinal() + 1, names == null ? star.displayName() : names[star.ordinal()])).toList();
+                .map(star -> new Star(star.name(), star.ordinal() + 1, names.get(star.ordinal()))).toList();
     }
 
     public List<Color> colors(String requestedLanguage) {

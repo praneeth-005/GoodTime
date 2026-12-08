@@ -28,6 +28,95 @@ public final class PanchangEngine {
     private final Astronomy astronomy = new Astronomy();
 
     public record BirthWindow(Nakshatra nakshatra, String name, String rashi, Instant from, Instant to) {}
+    public record Observance(LocalDate date, String name, String description, Tradition tradition) {}
+
+    public List<Observance> observances(LocalDate start, LocalDate end, Place place) {
+        var zone = place.zone();
+        Instant from = start.minusDays(3).atStartOfDay(zone).toInstant();
+        Instant to = end.plusDays(4).atStartOfDay(zone).toInstant();
+        var marks = new HashMap<LocalDate, Astronomy.SolarEvents>();
+        var result = new ArrayList<Observance>();
+        for (var arc : AngularPeriods.divide(from, to, 30, astronomy::elongation)) {
+            Instant middle = arc.from().plusSeconds((arc.to().getEpochSecond() - arc.from().getEpochSecond()) / 2);
+            var approximateDay = middle.atZone(zone).toLocalDate();
+            for (var rule : festivalRules(arc.index(), approximateDay, middle, place.tradition())) {
+                LocalDate best = null;
+                for (LocalDate day = arc.from().atZone(zone).toLocalDate().minusDays(1);
+                        !day.isAfter(arc.to().atZone(zone).toLocalDate()); day = day.plusDays(1)) {
+                    var solar = marks.computeIfAbsent(day, date -> astronomy.solarEvents(date, place));
+                    LocalDate next = day.plusDays(1);
+                    Instant anchor = switch (rule.anchor()) {
+                        case SUNRISE -> solar.sunrise();
+                        case NOON -> solar.sunrise() == null || solar.sunset() == null ? null
+                                : solar.sunrise().plusSeconds((solar.sunset().getEpochSecond() - solar.sunrise().getEpochSecond()) / 2);
+                        case SUNSET -> solar.sunset() == null ? null : solar.sunset().plusSeconds(1800);
+                        case NIGHT -> next.atStartOfDay(zone).toInstant();
+                        case MOONRISE -> astronomy.moonrise(day, place);
+                    };
+                    if (anchor != null && !anchor.isBefore(arc.from()) && anchor.isBefore(arc.to())) {
+                        best = day;
+                        if (rule.anchor() == Anchor.SUNRISE && arc.index() != 10 && arc.index() != 25) break;
+                    }
+                }
+                if (best == null) {
+                    // A short tithi may fall between consecutive reference times.
+                    best = approximateDay;
+                }
+                best = best.plusDays(rule.offset());
+                if (!best.isBefore(start) && !best.isAfter(end)) {
+                    result.add(new Observance(best, rule.name(), rule.description(), rule.tradition()));
+                }
+            }
+        }
+        return result.stream().distinct().toList();
+    }
+
+    private enum Anchor { SUNRISE, NOON, SUNSET, NIGHT, MOONRISE }
+    private record FestivalRule(String name, Anchor anchor, String description, int offset, Tradition tradition) {
+        FestivalRule(String name, Anchor anchor, String description) { this(name, anchor, description, 0, null); }
+    }
+
+    private List<FestivalRule> festivalRules(int tithi, LocalDate date, Instant instant, Tradition tradition) {
+        var rules = new ArrayList<FestivalRule>();
+        switch (tithi) {
+            case 10, 25 -> rules.add(new FestivalRule("Ekadashi", Anchor.SUNRISE, "Eleventh lunar day observance."));
+            case 12, 27 -> rules.add(new FestivalRule("Pradosham", Anchor.SUNSET, "Trayodashi evening observance."));
+            case 14 -> rules.add(new FestivalRule("Purnima", Anchor.SUNRISE, "Full moon tithi observance."));
+            case 18 -> rules.add(new FestivalRule("Sankashti Chaturthi", Anchor.MOONRISE, "Waning Chaturthi moonrise observance."));
+            case 29 -> rules.add(new FestivalRule("Amavasya", Anchor.SUNRISE, "New moon tithi observance."));
+            default -> { }
+        }
+        if (!Set.of(0, 3, 7, 8, 9, 14, 22, 28, 29).contains(tithi)) return rules;
+        var month = metadata(date, instant);
+        if (month.adhikaMasa()) return rules;
+        switch (month.masa()) {
+            case "Chaitra" -> {
+                if (tithi == 0 && (tradition == Tradition.TELUGU || tradition == Tradition.KANNADA))
+                    rules.add(new FestivalRule("Ugadi", Anchor.SUNRISE, "Lunisolar New Year.", 0, tradition));
+                if (tithi == 8) rules.add(new FestivalRule("Rama Navami", Anchor.NOON, "Celebration of the birth of Rama."));
+            }
+            case "Shravana" -> {
+                if (tithi == 14) rules.add(new FestivalRule("Raksha Bandhan", Anchor.NOON, "Festival centered on the bond between siblings."));
+                if (tithi == 22) rules.add(new FestivalRule("Krishna Janmashtami", Anchor.NIGHT, "Celebration of the birth of Krishna."));
+            }
+            case "Bhadrapada" -> {
+                if (tithi == 3) rules.add(new FestivalRule("Ganesh Chaturthi", Anchor.NOON, "Festival honoring Ganesha."));
+            }
+            case "Ashwin" -> {
+                if (tithi == 7) rules.add(new FestivalRule("Durga Ashtami", Anchor.SUNRISE, "Eighth day of autumn Navaratri."));
+                if (tithi == 9) rules.add(new FestivalRule("Vijayadashami", Anchor.NOON, "Closing observance of autumn Navaratri."));
+                if (tithi == 29) rules.add(new FestivalRule("Diwali", Anchor.SUNSET, "Festival of lights."));
+            }
+            case "Magha" -> {
+                if (tithi == 28) rules.add(new FestivalRule("Maha Shivaratri", Anchor.NIGHT, "Night of devotional observance honoring Shiva."));
+            }
+            case "Phalguna" -> {
+                if (tithi == 14) rules.add(new FestivalRule("Holi", Anchor.SUNSET, "Spring festival of colors.", 1, null));
+            }
+            default -> { }
+        }
+        return rules;
+    }
 
     public List<BirthWindow> birthWindows(LocalDate date, ZoneId zone) {
         Instant start = date.atStartOfDay(zone).toInstant();

@@ -1,13 +1,14 @@
 package com.goodtime.backend.service;
 
-import com.goodtime.backend.domain.GoogleAccount;
 import com.goodtime.backend.domain.Visitor;
 import com.goodtime.backend.dto.AuthDtos;
 import com.goodtime.backend.repository.GoogleAccountRepository;
+import com.goodtime.backend.repository.UserProfileRepository;
 import com.goodtime.backend.repository.VisitorRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,16 +19,18 @@ public class AuthService {
 
     private final GoogleAccountRepository accounts;
     private final VisitorRepository visitors;
+    private final UserProfileRepository profiles;
     private final VisitorService visitorService;
     private final GoogleTokenVerifier verifier;
     private final Clock clock;
     private final String googleClientId;
 
-    public AuthService(GoogleAccountRepository accounts, VisitorRepository visitors, VisitorService visitorService,
+    public AuthService(GoogleAccountRepository accounts, VisitorRepository visitors, UserProfileRepository profiles, VisitorService visitorService,
                        GoogleTokenVerifier verifier, Clock clock,
                        @Value("${goodtime.google-client-id:}") String googleClientId) {
         this.accounts = accounts;
         this.visitors = visitors;
+        this.profiles = profiles;
         this.visitorService = visitorService;
         this.verifier = verifier;
         this.clock = clock;
@@ -63,27 +66,46 @@ public class AuthService {
         }
 
         Instant now = clock.instant();
-        GoogleAccount account = accounts.findByGoogleSub(verified.sub())
-                .map(existing -> {
-                    existing.touchLogin(verified.email(), verified.name(), verified.avatarUrl(), now);
-                    return existing;
-                })
-                .orElseGet(() -> accounts.save(new GoogleAccount(
-                        verified.sub(), verified.email(), verified.name(), verified.avatarUrl(), now)));
+        var account = accounts.findByGoogleSub(verified.sub()).orElseGet(() -> {
+            accounts.insertIfAbsent(UUID.randomUUID(), verified.sub(), verified.email(), verified.name(), verified.avatarUrl(), now);
+            return accounts.findByGoogleSub(verified.sub()).orElseThrow();
+        });
+        account.touchLogin(verified.email(), verified.name(), verified.avatarUrl(), now);
 
-        Visitor lockedCurrent = visitors.lockById(current.id()).orElse(current);
         Optional<Visitor> existingLinked = visitors.findFirstByGoogleAccountIdOrderByCreatedAtAsc(account.id());
         Visitor target;
         if (existingLinked.isPresent()) {
             target = existingLinked.get();
+            if (current.googleAccountId() == null && !current.id().equals(target.id())) {
+                var guest = visitors.lockById(current.id()).orElseThrow();
+                if (guest.googleAccountId() == null) {
+                    target = visitors.lockById(target.id()).orElseThrow();
+                    mergeGuest(guest, target);
+                }
+            }
         } else {
-            lockedCurrent.linkGoogleAccount(account.id());
-            target = visitors.save(lockedCurrent);
+            target = visitorService.session(null);
+            var source = visitors.lockById(current.id()).orElseThrow();
+            target.linkGoogleAccount(account.id());
+            if (source.googleAccountId() == null) mergeGuest(source, target);
         }
 
         boolean keepSignedIn = request == null || !Boolean.FALSE.equals(request.keepSignedIn());
         var user = new AuthDtos.UserSummary(account.email(), account.displayName(), account.avatarUrl());
         return new SignInResult(target, new AuthDtos.SessionResponse(true, true, googleClientId, user), keepSignedIn);
+    }
+
+    private void mergeGuest(Visitor guest, Visitor target) {
+        var moving = profiles.findAllByVisitorIdOrderByCreatedAtAscIdAsc(guest.id());
+        if (moving.isEmpty()) return;
+        var guestActive = guest.activeProfileId();
+        guest.activate(null);
+        visitors.flush();
+        moving.forEach(profile -> profile.transferTo(target.id()));
+        profiles.flush();
+        if (target.activeProfileId() == null) {
+            target.activate(guestActive == null ? moving.getFirst().id() : guestActive);
+        }
     }
 
     @Transactional

@@ -16,10 +16,20 @@ import org.springframework.web.bind.annotation.*;
 public class TimingController {
     private final TimingService timing;
     private final CalendarService calendars;
+    private final MuhuratFinder finder;
 
-    public TimingController(TimingService timing, CalendarService calendars) {
+    public TimingController(TimingService timing, CalendarService calendars, MuhuratFinder finder) {
         this.timing = timing;
         this.calendars = calendars;
+        this.finder = finder;
+    }
+
+    @GetMapping("/muhurat/finder")
+    MuhuratFinder.Result finder(@RequestAttribute(ATTRIBUTE) Visitor visitor,
+                               @RequestParam(required = false) UUID profileId,
+                               @RequestParam MuhuratFinder.Activity activity,
+                               @RequestParam(defaultValue = "14") int days) {
+        return finder.find(visitor, profileId, activity, days);
     }
 
     @GetMapping("/muhurat/now")

@@ -68,7 +68,7 @@ public class TimingService {
         if (star != null && (transition == null || star.to().isBefore(transition))) transition = star.to();
         Double remaining = transition == null ? null : Duration.between(now, transition).toNanos() / 60_000_000_000.0;
         return new TimingDtos.Now(context.profileId(), context.location.response(), now, date, current, next, tithi, star,
-                transition, remaining, day.panchang(), festivals.between(date, date, context.location.place().tradition(), context.language()));
+                transition, remaining, day.panchang(), festivals.between(date, date, context.location.place(), context.language()));
     }
 
     public TimingDtos.Timeline timeline(Visitor visitor, UUID profileId, LocationDtos.Request location, LocalDate start,
@@ -80,7 +80,7 @@ public class TimingService {
         LocalDate pageStart = start.plusDays((long) (page - 1) * days);
         LocalDate nextStart = pageStart.plusDays(days);
         PanchangService.validateDate(nextStart.minusDays(1));
-        var observations = festivals.between(pageStart, nextStart.minusDays(1), context.location.place().tradition(), context.language())
+        var observations = festivals.between(pageStart, nextStart.minusDays(1), context.location.place(), context.language())
                 .stream().collect(Collectors.groupingBy(TimingDtos.Observance::date));
         var timeline = IntStream.range(0, days).mapToObj(offset -> {
             LocalDate date = pageStart.plusDays(offset);

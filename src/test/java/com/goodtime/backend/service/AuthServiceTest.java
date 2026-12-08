@@ -7,6 +7,7 @@ import com.goodtime.backend.domain.GoogleAccount;
 import com.goodtime.backend.domain.Visitor;
 import com.goodtime.backend.dto.AuthDtos;
 import com.goodtime.backend.repository.GoogleAccountRepository;
+import com.goodtime.backend.repository.UserProfileRepository;
 import com.goodtime.backend.repository.VisitorRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,7 +25,7 @@ class AuthServiceTest {
         var visitors = mock(VisitorRepository.class);
         var visitorService = mock(VisitorService.class);
         var verifier = mock(GoogleTokenVerifier.class);
-        var service = new AuthService(accounts, visitors, visitorService, verifier,
+        var service = new AuthService(accounts, visitors, mock(UserProfileRepository.class), visitorService, verifier,
                 Clock.fixed(NOW, ZoneOffset.UTC), "test-client.apps.googleusercontent.com");
 
         var current = new Visitor("tok1", NOW);
@@ -36,6 +37,7 @@ class AuthServiceTest {
 
         var canonicalVisitor = new Visitor("canonical-tok", NOW.minusSeconds(3600));
         canonicalVisitor.linkGoogleAccount(existingAccount.id());
+        when(visitors.lockById(canonicalVisitor.id())).thenReturn(Optional.of(canonicalVisitor));
         when(visitors.findFirstByGoogleAccountIdOrderByCreatedAtAsc(existingAccount.id()))
                 .thenReturn(Optional.of(canonicalVisitor));
 
@@ -50,7 +52,7 @@ class AuthServiceTest {
     @Test
     void rejectsGoogleSignInWhenClientIdIsMissing() {
         var service = new AuthService(mock(GoogleAccountRepository.class), mock(VisitorRepository.class),
-                mock(VisitorService.class), mock(GoogleTokenVerifier.class), Clock.fixed(NOW, ZoneOffset.UTC), "");
+                mock(UserProfileRepository.class), mock(VisitorService.class), mock(GoogleTokenVerifier.class), Clock.fixed(NOW, ZoneOffset.UTC), "");
 
         assertThatThrownBy(() -> service.signInWithGoogle(new Visitor("tok", NOW),
                 new AuthDtos.GoogleSignInRequest("acc", null, true)))
@@ -66,7 +68,7 @@ class AuthServiceTest {
         var fresh = new Visitor("fresh-tok", NOW);
         when(visitorService.session(null)).thenReturn(fresh);
 
-        var service = new AuthService(accounts, visitors, visitorService, mock(GoogleTokenVerifier.class),
+        var service = new AuthService(accounts, visitors, mock(UserProfileRepository.class), visitorService, mock(GoogleTokenVerifier.class),
                 Clock.fixed(NOW, ZoneOffset.UTC), "test-client");
 
         var result = service.logout();
