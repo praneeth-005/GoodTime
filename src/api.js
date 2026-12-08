@@ -10,13 +10,17 @@ function wait(ms, signal) {
   });
 }
 
-export async function api(path, { method = 'GET', query, body, signal } = {}) {
+export function warmBackend() {
+  fetch(`${root}/api/ready`, { method: 'GET', credentials: 'include' }).catch(() => { /* Best-effort warm-up. */ });
+}
+
+export async function api(path, { method = 'GET', query, body, signal, retry = false } = {}) {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') search.set(key, value);
   }
   const url = `${root}/api/v1${path}${search.size ? '?' + search : ''}`;
-  const maxAttempts = method === 'GET' ? 4 : 1;
+  const maxAttempts = method === 'GET' || retry ? 4 : 1;
   let response;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const attemptController = new AbortController();

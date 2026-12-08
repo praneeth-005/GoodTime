@@ -2,7 +2,7 @@ import {
   createIcons, ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
   Clock3, Info, LocateFixed, MapPin, Plus, Settings, Sun, Moon, Trash2, X,
 } from 'lucide';
-import { api } from './api.js';
+import { api, warmBackend } from './api.js';
 import { acceptedAccuracy, accuracyLabel, findDevicePosition, normalizeTimeZone } from './location.js';
 import { localDate, rules, shiftMonth, timeLabel, validDate } from './data.js';
 import { landingHeader, landingView } from './landing.js';
@@ -26,7 +26,7 @@ const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
 const drafts = new Map();
 let auth, session, metadata, failure, viewData, wizard, lookup, locationEditor, selectedProfileId, calendarMonth, calendarDate;
-let previewDay, previewController, viewController, restoreFocus;
+let previewDay, previewController, viewController, restoreFocus, bootPromise;
 let filter = '';
 let saveMessage = '';
 let loginError = '';
@@ -34,7 +34,13 @@ let loginNotice = '';
 let loginBusy = false;
 let keepSignedIn = true;
 let guestMode = false;
-try { guestMode = sessionStorage.getItem('goodtime-guest') === '1'; } catch { /* Optional. */ }
+let authHint = false;
+let cachedGoogleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+try {
+  guestMode = sessionStorage.getItem('goodtime-guest') === '1';
+  authHint = localStorage.getItem('goodtime-auth-hint') === '1';
+  cachedGoogleClientId = localStorage.getItem('goodtime-google-client-id') || cachedGoogleClientId;
+} catch { /* Optional. */ }
 let loading = false;
 let starting = true;
 let mutating = false;
@@ -60,7 +66,7 @@ function route() {
   }
   if (view === 'tomorrow') return { view: 'today', page: 2 };
   if (view === 'settings') return { view: 'profiles' };
-  if (!view && !starting && !auth?.authenticated && !guestMode) return { view: 'login', page: 1 };
+  if (!view && !guestMode && (auth ? !auth.authenticated : !authHint)) return { view: 'login', page: 1 };
   return { view: ['today', 'calendar', 'profiles', 'guide', 'onboarding'].includes(view) ? view : 'home', page: 1 };
 }
 
@@ -88,14 +94,28 @@ function render() {
   if (!fullBleedLogin) topChrome.innerHTML = landingHeader(brand, auth);
   let content = '';
   if (fullBleedLogin) {
-    main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
-    mountLoginCanvas(main.querySelector('.login-canvas'));
+    const existingCanvas = main.querySelector('.login-canvas');
+    const existingSplit = main.querySelector('.split-card');
+    if (existingCanvas && existingSplit && !auth?.authenticated) {
+      const nextHtml = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(nextHtml, 'text/html');
+      const nextPanel = doc.querySelector('.login-panel');
+      const curPanel = main.querySelector('.login-panel');
+      if (nextPanel && curPanel) curPanel.replaceWith(nextPanel);
+      const nextPanchang = doc.querySelector('.login-panchang-card');
+      const curPanchang = main.querySelector('.login-panchang-card');
+      if (nextPanchang && curPanchang) curPanchang.replaceWith(nextPanchang);
+    } else {
+      main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
+      mountLoginCanvas(main.querySelector('.login-canvas'));
+    }
   } else if (view === 'home') {
     main.innerHTML = `<div class="landing">${landingView(viewData?.now, clock,
       waiting ? 'loading' : failure && !viewData ? 'unavailable' : '')}</div>`;
   } else {
-    if (starting) content = loadingView(view);
-    else if (view === 'onboarding' && wizard && metadata && session) content = wizardView(wizard, metadata, mutating, clock);
+    if (view === 'onboarding' && wizard && metadata) content = wizardView(wizard, metadata, mutating, clock);
+    else if (starting) content = loadingView(view);
     else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>Goodtime Guide</h2>${colorGuide(metadata.colors)}</section>`;
     else if (!session) content = '<p class="loading-message">Your Goodtime session is unavailable.</p>';
     else if (!profile) content = emptyView();
@@ -138,14 +158,32 @@ async function fetchMetadata() {
   return loaded;
 }
 
-async function boot() {
+function persistAuthHints(loadedAuth) {
+  try {
+    if (loadedAuth?.authenticated) localStorage.setItem('goodtime-auth-hint', '1');
+    else localStorage.removeItem('goodtime-auth-hint');
+    if (loadedAuth?.googleClientId) {
+      cachedGoogleClientId = loadedAuth.googleClientId;
+      localStorage.setItem('goodtime-google-client-id', loadedAuth.googleClientId);
+    }
+  } catch { /* Optional. */ }
+}
+
+function boot() {
+  bootPromise = runBoot();
+  return bootPromise;
+}
+
+async function runBoot() {
   starting = true;
   clearError();
   metadata = cachedMetadata();
+  warmBackend();
   render();
   const metaPromise = metadata ? Promise.resolve(metadata) : fetchMetadata();
+  const currentInitialView = route().view;
   try {
-    const needsMetaImmediately = ['onboarding', 'profiles', 'guide'].includes(route().view);
+    const needsMetaImmediately = ['onboarding', 'profiles', 'guide'].includes(currentInitialView);
     if (needsMetaImmediately) {
       const [loadedAuth, loadedSession, loadedMeta] = await Promise.all([api('/auth/session'), api('/profiles'), metaPromise]);
       auth = loadedAuth;
@@ -164,9 +202,11 @@ async function boot() {
         if (['onboarding', 'profiles', 'guide'].includes(route().view)) report(error, boot);
       });
     }
+    persistAuthHints(auth);
+    authHint = Boolean(auth?.authenticated);
   } catch (error) {
     session = null;
-    report(error, boot);
+    if (route().view !== 'login') report(error, boot);
   } finally {
     starting = false;
   }
@@ -515,6 +555,7 @@ async function submitWizard() {
     wizard.step = 3;
     render();
   } else {
+    if (!session && bootPromise) await bootPromise;
     const birthNakshatra = wizard.birthWindow === 'unknown' ? 'UNKNOWN' : wizard.windows[Number(wizard.birthWindow)].nakshatra;
     const body = { profileName: person.profileName.trim(), languageCode: person.languageCode, dob: person.dob,
       birthNakshatra, location: person.locationRequest, showGulika: true, activate: true };
@@ -693,14 +734,16 @@ document.addEventListener('click', event => {
   if (action === 'continue-guest') {
     guestMode = true;
     try { sessionStorage.setItem('goodtime-guest', '1'); } catch { /* Optional. */ }
-    openView(activeProfile() ? '#today' : '#home');
+    if (!session && !starting) { openView('#home'); void boot(); }
+    else openView(activeProfile() ? '#today' : '#home');
   }
 });
 
 function startGoogleSso() {
   loginError = '';
   loginNotice = '';
-  if (!auth?.googleEnabled || !auth.googleClientId) {
+  const clientId = auth?.googleClientId || cachedGoogleClientId;
+  if ((auth && !auth.googleEnabled) || !clientId) {
     loginNotice = 'Google Sign-In is ready once GOOGLE_CLIENT_ID is configured on the server.';
     render();
     return;
@@ -714,7 +757,7 @@ function startGoogleSso() {
   loginBusy = true;
   render();
   const client = oauth2.initTokenClient({
-    client_id: auth.googleClientId,
+    client_id: clientId,
     scope: 'openid email profile',
     callback: async tokenResponse => {
       if (tokenResponse.error || !tokenResponse.access_token) {
@@ -724,10 +767,14 @@ function startGoogleSso() {
         return;
       }
       try {
+        if (!auth && bootPromise) await bootPromise.catch(() => null);
         auth = await api('/auth/google', {
           method: 'POST',
+          retry: true,
           body: { accessToken: tokenResponse.access_token, keepSignedIn },
         });
+        persistAuthHints(auth);
+        authHint = Boolean(auth?.authenticated);
         session = await api('/profiles');
         try { sessionStorage.removeItem('goodtime-guest'); } catch { /* Optional. */ }
         guestMode = false;
@@ -755,6 +802,8 @@ async function logoutGoogleSso() {
   render();
   try {
     auth = await api('/auth/logout', { method: 'POST' });
+    persistAuthHints(auth);
+    authHint = false;
     session = await api('/profiles');
     drafts.clear();
     selectedProfileId = undefined;
