@@ -1,4 +1,4 @@
-import { badge, esc } from './views.js';
+import { esc } from './views.js';
 import './login.css';
 
 const googleIcon = `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
@@ -15,12 +15,8 @@ const brandLogo = `<svg class="login-brand-mark" viewBox="0 0 36 36" aria-hidden
   <path d="M18 18 L2 18 A16 16 0 0 1 18 2 Z" fill="#D97706"/>
 </svg>`;
 
-export function loginView({ auth, busy, error, notice, keepSignedIn, now }) {
+export function loginView({ auth, busy, error, notice, keepSignedIn }) {
   const user = auth?.user;
-  const status = now?.current?.status || 'GOOD';
-  const panchangLine = now?.currentNakshatra?.name
-    ? `${now.currentNakshatra.name} · ${now.currentTithi?.name || 'Daily Panchang'}`
-    : 'ABHIJIT MUHURAT · 11:48 – 12:36 IST';
 
   const rightPanel = user
     ? `<div class="login-pill verified"><span class="login-pill-dot"></span>ALIGNMENT VERIFIED</div>
@@ -39,8 +35,7 @@ export function loginView({ auth, busy, error, notice, keepSignedIn, now }) {
            Sign out / Switch Google account
          </button>
        </div>`
-    : `<div class="login-pill"><span class="login-pill-dot"></span>SOLAR TRANSIT · VERIFIED</div>
-       <h1 class="login-heading">Welcome back</h1>
+    : `<h1 class="login-heading">Welcome back</h1>
        <p class="login-subtitle">Sign in or sign up with Google to access your daily ephemeris and transit windows.</p>
        ${error ? `<div class="login-alert error" role="alert"><span>${esc(error)}</span></div>` : ''}
        ${notice ? `<div class="login-alert notice" role="status"><span>${esc(notice)}</span>
@@ -95,13 +90,6 @@ const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" prese
             <div class="login-brand-name">GOODTIME</div>
             <div class="login-brand-sub">PANCHANG &amp; EPHEMERIS</div>
           </div>
-        </div>
-        <div class="login-panchang-card">
-          <div class="login-panchang-top">
-            <span class="login-panchang-title">Daily Panchang</span>
-            ${badge(status)}
-          </div>
-          <div class="login-panchang-meta">${esc(panchangLine)}</div>
         </div>
       </div>
       <div class="login-panel">

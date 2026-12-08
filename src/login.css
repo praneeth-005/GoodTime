@@ -182,7 +182,11 @@
   line-height: 1.15;
   letter-spacing: -0.02em;
   color: #292524;
-  margin: 22px 0 10px;
+  margin: 0 0 10px;
+}
+
+.login-pill + .login-heading {
+  margin-top: 22px;
 }
 
 .login-subtitle {

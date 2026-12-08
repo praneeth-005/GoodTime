@@ -97,17 +97,14 @@ function render() {
     const existingCanvas = main.querySelector('.login-canvas');
     const existingSplit = main.querySelector('.split-card');
     if (existingCanvas && existingSplit && !auth?.authenticated) {
-      const nextHtml = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
+      const nextHtml = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn });
       const parser = new DOMParser();
       const doc = parser.parseFromString(nextHtml, 'text/html');
       const nextPanel = doc.querySelector('.login-panel');
       const curPanel = main.querySelector('.login-panel');
       if (nextPanel && curPanel) curPanel.replaceWith(nextPanel);
-      const nextPanchang = doc.querySelector('.login-panchang-card');
-      const curPanchang = main.querySelector('.login-panchang-card');
-      if (nextPanchang && curPanchang) curPanchang.replaceWith(nextPanchang);
     } else {
-      main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
+      main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn });
       mountLoginCanvas(main.querySelector('.login-canvas'));
     }
   } else if (view === 'home') {
