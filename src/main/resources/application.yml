@@ -24,5 +24,6 @@ springdoc:
 goodtime:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
   secure-cookie: ${SECURE_COOKIE:false}
+  google-client-id: ${GOOGLE_CLIENT_ID:}
 server:
   forward-headers-strategy: native

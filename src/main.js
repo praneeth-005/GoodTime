@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { acceptedAccuracy, accuracyLabel, findDevicePosition, normalizeTimeZone } from './location.js';
 import { localDate, rules, shiftMonth, timeLabel, validDate } from './data.js';
 import { landingHeader, landingView } from './landing.js';
+import { loginView, mountLoginCanvas } from './login.js';
 import {
   alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
   icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, wizardView,
@@ -16,16 +17,24 @@ const icons = { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronLeft, C
   Clock3, Info, LocateFixed, MapPin, Plus, Settings, Sun, Moon, Trash2, X };
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
-app.innerHTML = `<div class="single-page"><div class="spa-top">${landingHeader(brand)}</div>
+app.innerHTML = `<div class="single-page"><div class="spa-top">${landingHeader(brand, null)}</div>
   <div id="notice" class="notice"></div><main id="main" tabindex="-1"></main>
   <footer class="workspace landing-footer">Goodtime.today · Daily Panchang and Muhurat</footer></div>`;
+const topChrome = document.querySelector('.spa-top');
+const footerChrome = document.querySelector('.landing-footer');
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
 const drafts = new Map();
-let session, metadata, failure, viewData, wizard, lookup, locationEditor, selectedProfileId, calendarMonth, calendarDate;
+let auth, session, metadata, failure, viewData, wizard, lookup, locationEditor, selectedProfileId, calendarMonth, calendarDate;
 let previewDay, previewController, viewController, restoreFocus;
 let filter = '';
 let saveMessage = '';
+let loginError = '';
+let loginNotice = '';
+let loginBusy = false;
+let keepSignedIn = true;
+let guestMode = false;
+try { guestMode = sessionStorage.getItem('goodtime-guest') === '1'; } catch { /* Optional. */ }
 let loading = false;
 let starting = true;
 let mutating = false;
@@ -44,12 +53,14 @@ const draftOf = profile => {
 
 function route() {
   const [view, value] = location.hash.slice(1).split('/');
+  if (view === 'login') return { view: 'login', page: 1 };
   if (['day', 'panchang'].includes(view) && validDate(value)) return { view, date: value, page: 1 };
   if (view === 'timeline' && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 3660) {
     return { view: 'today', page: Number(value) };
   }
   if (view === 'tomorrow') return { view: 'today', page: 2 };
   if (view === 'settings') return { view: 'profiles' };
+  if (!view && !starting && !auth?.authenticated && !guestMode) return { view: 'login', page: 1 };
   return { view: ['today', 'calendar', 'profiles', 'guide', 'onboarding'].includes(view) ? view : 'home', page: 1 };
 }
 
@@ -71,8 +82,15 @@ function render() {
   const { view } = route();
   const profile = activeProfile();
   const waiting = starting || loading;
+  const fullBleedLogin = view === 'login';
+  topChrome.hidden = fullBleedLogin;
+  footerChrome.hidden = fullBleedLogin;
+  if (!fullBleedLogin) topChrome.innerHTML = landingHeader(brand, auth);
   let content = '';
-  if (view === 'home') {
+  if (fullBleedLogin) {
+    main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, now: viewData?.now });
+    mountLoginCanvas(main.querySelector('.login-canvas'));
+  } else if (view === 'home') {
     main.innerHTML = `<div class="landing">${landingView(viewData?.now, clock,
       waiting ? 'loading' : failure && !viewData ? 'unavailable' : '')}</div>`;
   } else {
@@ -129,11 +147,14 @@ async function boot() {
   try {
     const needsMetaImmediately = ['onboarding', 'profiles', 'guide'].includes(route().view);
     if (needsMetaImmediately) {
-      const [loadedSession, loadedMeta] = await Promise.all([api('/profiles'), metaPromise]);
+      const [loadedAuth, loadedSession, loadedMeta] = await Promise.all([api('/auth/session'), api('/profiles'), metaPromise]);
+      auth = loadedAuth;
       session = loadedSession;
       metadata = loadedMeta;
     } else {
-      session = await api('/profiles');
+      const [loadedAuth, loadedSession] = await Promise.all([api('/auth/session'), api('/profiles')]);
+      auth = loadedAuth;
+      session = loadedSession;
       void metaPromise.then(loaded => {
         metadata = loaded;
         const currentView = route().view;
@@ -160,7 +181,7 @@ async function loadView() {
   const profile = activeProfile();
   viewData = null;
   if (view === 'onboarding' && !wizard && metadata) initWizard();
-  loading = Boolean(profile && ['home', 'today', 'day', 'panchang', 'calendar'].includes(view));
+  loading = Boolean(profile && ['home', 'today', 'day', 'panchang', 'calendar', 'login'].includes(view));
   render();
   if (!loading) return;
   const query = { profileId: profile.id };
@@ -173,7 +194,7 @@ async function loadView() {
       const response = await api(`/calendar/${year}/${month}`, { query, signal: controller.signal });
       if (controller.signal.aborted) return;
       viewData = { calendar: response };
-    } else if (view === 'home') {
+    } else if (view === 'home' || view === 'login') {
       const now = await api('/muhurat/now', { query, signal: controller.signal });
       if (!controller.signal.aborted) viewData = { now, checkedAt: performance.now() };
     } else {
@@ -666,7 +687,86 @@ document.addEventListener('click', event => {
   if (action === 'activate') void activate(profileToEdit().id);
   if (remove || action === 'delete-profile') confirmRemoval(remove || profileToEdit().id);
   if (confirmedId) void deleteProfile(confirmedId);
+  if (action === 'google-sso') startGoogleSso();
+  if (action === 'google-logout') void logoutGoogleSso();
+  if (action === 'dismiss-login-notice') { loginNotice = ''; render(); }
+  if (action === 'continue-guest') {
+    guestMode = true;
+    try { sessionStorage.setItem('goodtime-guest', '1'); } catch { /* Optional. */ }
+    openView(activeProfile() ? '#today' : '#home');
+  }
 });
+
+function startGoogleSso() {
+  loginError = '';
+  loginNotice = '';
+  if (!auth?.googleEnabled || !auth.googleClientId) {
+    loginNotice = 'Google Sign-In is ready once GOOGLE_CLIENT_ID is configured on the server.';
+    render();
+    return;
+  }
+  const oauth2 = window.google?.accounts?.oauth2;
+  if (!oauth2) {
+    loginError = 'Google Sign-In library is still loading or blocked by your browser. Please retry.';
+    render();
+    return;
+  }
+  loginBusy = true;
+  render();
+  const client = oauth2.initTokenClient({
+    client_id: auth.googleClientId,
+    scope: 'openid email profile',
+    callback: async tokenResponse => {
+      if (tokenResponse.error || !tokenResponse.access_token) {
+        loginBusy = false;
+        loginError = tokenResponse.error_description || 'Google sign-in was canceled or could not complete.';
+        render();
+        return;
+      }
+      try {
+        auth = await api('/auth/google', {
+          method: 'POST',
+          body: { accessToken: tokenResponse.access_token, keepSignedIn },
+        });
+        session = await api('/profiles');
+        try { sessionStorage.removeItem('goodtime-guest'); } catch { /* Optional. */ }
+        guestMode = false;
+        loginBusy = false;
+        openView(activeProfile() ? '#today' : '#onboarding');
+      } catch (error) {
+        loginBusy = false;
+        loginError = error.message || 'Could not complete Google sign-in.';
+        render();
+      }
+    },
+    error_callback: () => {
+      loginBusy = false;
+      loginError = 'Google popup was closed or blocked by your browser.';
+      render();
+    },
+  });
+  client.requestAccessToken({ prompt: 'select_account' });
+}
+
+async function logoutGoogleSso() {
+  if (loginBusy) return;
+  loginBusy = true;
+  loginError = '';
+  render();
+  try {
+    auth = await api('/auth/logout', { method: 'POST' });
+    session = await api('/profiles');
+    drafts.clear();
+    selectedProfileId = undefined;
+    viewData = null;
+    loginBusy = false;
+    openView('#login');
+  } catch (error) {
+    loginBusy = false;
+    loginError = error.message || 'Could not sign out.';
+    render();
+  }
+}
 
 document.addEventListener('input', event => {
   const field = event.target;
@@ -698,6 +798,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('change', event => {
   const field = event.target;
   if (field.id === 'active-profile') void activate(field.value);
+  if (field.id === 'keep-aligned') keepSignedIn = field.checked;
   if (field.id === 'window-filter') { filter = field.value; render(); }
   if (field.hasAttribute('data-panchang-date') && validDate(field.value)) openView(`#panchang/${field.value}`);
   if (field.form?.dataset.form === 'wizard' && wizard.step === 1 && ['day', 'month', 'year'].includes(field.name)) {

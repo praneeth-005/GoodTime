@@ -39,13 +39,17 @@ function timingCards(now, clock) {
   </figure>`;
 }
 
-export function landingHeader(brand) {
+export function landingHeader(brand, auth) {
+  const user = auth?.authenticated ? auth.user : null;
+  const accountAction = user
+    ? `<a class="header-auth-pill" href="#login" title="Google account">${user.avatarUrl ? `<img src="${esc(user.avatarUrl)}" alt="">` : ''}<span>${esc(user.name || user.email)}</span></a>`
+    : `<a class="landing-button landing-secondary header-dashboard" href="#login">Sign in</a>`;
   return `<header class="landing-header">
     <a href="#home" aria-label="Goodtime home">${brand('Goodtime.today')}</a>
     <nav aria-label="Main navigation">
       <a href="#today">Today’s Timings</a><a href="#calendar">Monthly Calendar</a><a href="#profiles">Profiles</a><a href="#guide">Color Guide</a>
     </nav>
-    <a class="landing-button landing-secondary header-dashboard" href="#today">Open Dashboard</a>
+    ${accountAction}
   </header>`;
 }
 

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface VisitorRepository extends JpaRepository<Visitor, UUID> {
     Optional<Visitor> findByToken(String token);
+    Optional<Visitor> findFirstByGoogleAccountIdOrderByCreatedAtAsc(UUID googleAccountId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Visitor v where v.id = :id")

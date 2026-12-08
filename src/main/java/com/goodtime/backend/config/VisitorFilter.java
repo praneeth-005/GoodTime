@@ -42,10 +42,15 @@ public class VisitorFilter extends OncePerRequestFilter {
         response.setHeader(HEADER, visitor.token());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
         if (!visitor.token().equals(cookie)) {
-            response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(COOKIE, visitor.token())
-                    .httpOnly(true).secure(secure || request.isSecure()).sameSite("Lax")
-                    .path("/api/v1").maxAge(Duration.ofDays(365)).build().toString());
+            response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(visitor.token(), Duration.ofDays(365), secure || request.isSecure()));
         }
         chain.doFilter(request, response);
+    }
+
+    public static String sessionCookie(String token, Duration maxAge, boolean isSecure) {
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(COOKIE, token)
+                .httpOnly(true).secure(isSecure).sameSite("Lax").path("/api/v1");
+        if (maxAge != null) builder.maxAge(maxAge);
+        return builder.build().toString();
     }
 }

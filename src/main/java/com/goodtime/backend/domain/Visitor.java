@@ -16,6 +16,7 @@ public class Visitor {
     private Instant createdAt;
     @Column(nullable = false)
     private Instant lastSeenAt;
+    private UUID googleAccountId;
 
     protected Visitor() {}
 
@@ -30,4 +31,6 @@ public class Visitor {
     public UUID activeProfileId() { return activeProfileId; }
     public void activate(UUID profileId) { activeProfileId = profileId; }
     public Instant lastSeenAt() { return lastSeenAt; }
+    public UUID googleAccountId() { return googleAccountId; }
+    public void linkGoogleAccount(UUID accountId) { this.googleAccountId = accountId; }
 }
