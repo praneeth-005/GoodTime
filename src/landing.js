@@ -42,7 +42,22 @@ function timingCards(now, clock) {
 export function landingHeader(brand, auth) {
   const user = auth?.authenticated ? auth.user : null;
   const accountAction = user
-    ? `<a class="header-auth-pill" href="#login" title="Google account">${user.avatarUrl ? `<img src="${esc(user.avatarUrl)}" alt="">` : ''}<span>${esc(user.name || user.email)}</span></a>`
+    ? `<details class="account-menu">
+        <summary class="header-auth-pill" aria-label="Account menu">
+          ${user.avatarUrl ? `<img src="${esc(user.avatarUrl)}" alt="">` : ''}
+          <span>${esc(user.name || user.email)}</span>
+          ${icon('chevron-down')}
+        </summary>
+        <div class="account-dropdown" role="menu">
+          <div class="account-dropdown-meta">
+            <strong>${esc(user.name || 'Google Account')}</strong>
+            <span>${esc(user.email)}</span>
+          </div>
+          <a href="#profiles" role="menuitem">Manage Profiles</a>
+          <a href="#login" role="menuitem">Account &amp; Sync</a>
+          <button type="button" class="account-dropdown-logout" data-action="google-logout" role="menuitem">Log out</button>
+        </div>
+      </details>`
     : `<a class="landing-button landing-secondary header-dashboard" href="#login">Sign in</a>`;
   return `<header class="landing-header">
     <a href="#home" aria-label="Goodtime home">${brand('Goodtime.today')}</a>

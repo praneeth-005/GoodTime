@@ -204,7 +204,7 @@
   .landing-header .brand { font-size: 18px; }
   .landing-header nav { grid-column: 1 / -1; grid-row: 2; margin: 0; gap: 7px 14px; flex-wrap: wrap; }
   .landing-header nav a { padding-block: 5px; font-size: 12px; }
-  .header-dashboard { grid-area: 1 / 2; min-height: 36px; }
+  .header-dashboard, .account-menu { grid-area: 1 / 2; justify-self: end; min-height: 36px; }
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: auto; padding-block: 39px 30px; }
   .landing-intro h1 { font-size: clamp(37px, 9.5vw, 51px); }
   .landing-description { margin-top: 12px; }

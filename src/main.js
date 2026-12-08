@@ -677,6 +677,10 @@ function locationAction(action, state) {
 }
 
 document.addEventListener('click', event => {
+  const openAccountMenu = topChrome.querySelector('.account-menu[open]');
+  if (openAccountMenu && (!event.target.closest('.account-menu') || event.target.closest('.account-dropdown :is(a, button)'))) {
+    openAccountMenu.open = false;
+  }
   if (event.target.closest('.skip')) { event.preventDefault(); main.focus(); return; }
   const link = event.target.closest('a[href^="#"]');
   if (link && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {

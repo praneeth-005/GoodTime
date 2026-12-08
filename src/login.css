@@ -418,17 +418,43 @@
   gap: 10px;
 }
 
+.account-menu {
+  position: relative;
+}
+
 .header-auth-pill {
+  list-style: none;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid #e8e2d9;
   background: #fffefc;
   font-size: 12px;
   font-weight: 600;
   color: #292524;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.header-auth-pill:hover,
+.account-menu[open] .header-auth-pill {
+  background: #fff2d8;
+  border-color: #e0b97f;
+}
+
+.header-auth-pill svg {
+  width: 14px;
+  height: 14px;
+  color: #78716C;
+  transition: transform 0.15s ease;
+}
+
+.account-menu[open] .header-auth-pill svg {
+  transform: rotate(180deg);
 }
 
 .header-auth-pill img {
@@ -436,6 +462,72 @@
   height: 20px;
   border-radius: 50%;
   object-fit: cover;
+}
+
+.account-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(240px, 86vw);
+  padding: 6px;
+  background: #FFFFFF;
+  border: 1px solid #EAE6DF;
+  border-radius: 13px;
+  box-shadow: 0 14px 36px -8px rgba(41, 37, 36, 0.16), 0 4px 12px -4px rgba(41, 37, 36, 0.08);
+  z-index: 25;
+  display: grid;
+  gap: 2px;
+}
+
+.account-dropdown-meta {
+  padding: 8px 10px 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #EAE6DF;
+}
+
+.account-dropdown-meta strong {
+  display: block;
+  font-size: 13px;
+  color: #292524;
+}
+
+.account-dropdown-meta span {
+  display: block;
+  font-family: "Red Hat Mono", monospace;
+  font-size: 11px;
+  color: #78716C;
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.account-dropdown :is(a, button) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: #292524;
+  cursor: pointer;
+}
+
+.account-dropdown a:hover {
+  background: #FAF8F5;
+}
+
+.account-dropdown-logout {
+  color: #B91C1C !important;
+  margin-top: 2px;
+  border-top: 1px solid #F3EFEA !important;
+  border-radius: 0 0 8px 8px !important;
+}
+
+.account-dropdown-logout:hover {
+  background: #FEE2E2;
 }
 
 @media (max-width: 860px) {
