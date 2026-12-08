@@ -40,6 +40,9 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await page.getByRole('spinbutton', { name: 'Days to scan' }).fill('7');
     await page.getByRole('button', { name: 'Find Good Windows' }).click();
     await expect(page.getByRole('heading', { name: 'Ranked windows' })).toBeVisible();
+    const readable = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download event details (.txt)' }).first().click();
+    expect((await readable).suggestedFilename()).toBe('goodtime-event.txt');
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download .ics' }).first().click();
     expect((await download).suggestedFilename()).toBe('goodtime.ics');

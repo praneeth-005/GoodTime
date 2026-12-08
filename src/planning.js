@@ -1,4 +1,4 @@
-import { dateLabel, factors, timeLabel } from './data.js';
+import { dateLabel, factors, localDate, timeLabel } from './data.js';
 import { button, esc, range } from './views.js';
 import { t } from './i18n.js';
 
@@ -21,7 +21,15 @@ function nextDate(date) {
   return day.toISOString().slice(0, 10);
 }
 
-export function calendarActions(event) {
+function eventText(event, clock) {
+  const zone = event.timezone || 'UTC';
+  const format = instant => `${dateLabel(localDate(zone, new Date(instant)))} · ${timeLabel(instant, zone, clock)}`;
+  const schedule = event.date ? [dateLabel(event.date)] : [`${format(event.from)} – ${format(event.to)}`, zone];
+  return ['Goodtime.today', '', event.title, ...schedule, event.location, '', event.description]
+    .filter(line => line != null).join('\r\n').trimEnd() + '\r\n';
+}
+
+export function calendarActions(event, clock = '12') {
   const dates = event.date
     ? [event.date.replaceAll('-', ''), nextDate(event.date).replaceAll('-', '')]
     : [calendarInstant(event.from), calendarInstant(event.to)];
@@ -51,7 +59,10 @@ export function calendarActions(event) {
     return folded;
   });
   const download = encodeURIComponent(lines.join('\r\n') + '\r\n');
-  return `<div class="planning-actions"><a class="button soft" download="goodtime.ics" href="data:text/calendar;charset=utf-8,${download}">${esc(t('Download .ics'))}</a>
+  const readable = encodeURIComponent('\uFEFF' + eventText(event, clock));
+  return `<div class="planning-actions">
+    <a class="button primary" download="goodtime-event.txt" href="data:text/plain;charset=utf-8,${readable}">${esc(t('Download event details (.txt)'))}</a>
+    <a class="button soft" download="goodtime.ics" href="data:text/calendar;charset=utf-8,${download}">${esc(t('Download .ics'))}</a>
     <a class="button soft" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com/calendar/render?${esc(query)}">${esc(t('Add to Google Calendar'))}</a></div>`;
 }
 
@@ -72,7 +83,8 @@ export function finderView(state, profile, clock) {
       <strong>${esc(dateLabel(window.date))} · ${range(window.from, window.to, results.location.timezone, clock)}</strong>
       <span class="feedback">${esc(t('Score'))} ${window.score}/100 · ${esc(t(factors[window.factor] || window.factor))}
       ${window.preferredTithi ? ' · ' + esc(t('Preferred Tithi')) : ''}${window.preferredNakshatra ? ' · ' + esc(t('Preferred Nakshatra')) : ''}</span>
-      ${calendarActions({ ...window, date: null, title: t(activities[results.activity]), location: results.location.locationLabel })}</li>`).join('')}</ol>
+      ${calendarActions({ ...window, date: null, title: t(activities[results.activity]),
+        location: results.location.locationLabel, timezone: results.location.timezone }, clock)}</li>`).join('')}</ol>
       ${!results.windows.length ? `<p>${esc(t('No Good windows met this activity’s minimum duration.'))}</p>` : ''}` : ''}
   </section>`;
 }

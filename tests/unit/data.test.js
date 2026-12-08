@@ -26,6 +26,20 @@ describe('civil dates and calendar export', () => {
       .toContain('DTSTART;VALUE=DATE:20281017\r\nDTEND;VALUE=DATE:20281018');
   });
 
+  it('downloads readable UTF-8 details with both local dates for a window that crosses midnight', () => {
+    const plainText = markup => decodeURIComponent(markup.match(/data:text\/plain;charset=utf-8,([^"]+)/)[1]);
+    const result = plainText(calendarActions({
+      title: 'కార్యక్రమం', location: 'Rajahmundry, India', timezone: 'Asia/Kolkata',
+      from: '2026-12-08T18:00:00Z', to: '2026-12-08T19:00:00Z',
+    }, '24'));
+    expect(result).toContain('కార్యక్రమం');
+    expect(result).toContain('December 8, 2026 · 23:30');
+    expect(result).toContain('December 9, 2026 · 00:30');
+    expect(result).toContain('Asia/Kolkata\r\nRajahmundry, India');
+    expect(plainText(calendarActions({ title: 'Diwali', date: '2028-10-17' })))
+      .toContain('Diwali\r\nTuesday, October 17, 2028');
+  });
+
   it('covers all interface locales and Nakshatras', () => {
     expect(Object.keys(languages)).toHaveLength(12);
     for (const code of Object.keys(languages).filter(code => code !== 'en')) {

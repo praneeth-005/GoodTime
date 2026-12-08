@@ -828,8 +828,9 @@ document.addEventListener('click', event => {
     if (current && profile) showDialog(t('Time slot'), `<div class="window-dialog">${badge(current.status)}
       <strong>${range(current.from, current.to, profile.timezone, clock)}</strong><p>${esc(timingExplanation(current))}</p>
       ${current.status === 'GOOD' && !fromPreview ? calendarActions({
-        title: t('Good Muhurat window'), location: profile.locationLabel, description: timingExplanation(current), from: current.from, to: current.to,
-      }) : ''}</div>`);
+        title: t('Good Muhurat window'), location: profile.locationLabel, description: timingExplanation(current),
+        from: current.from, to: current.to, timezone: profile.timezone,
+      }, clock) : ''}</div>`);
   }
   if (control.dataset.festival !== undefined) {
     const data = viewData?.calendar || viewData?.day;
