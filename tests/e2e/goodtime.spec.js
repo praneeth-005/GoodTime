@@ -14,7 +14,11 @@ test('accepts Andhra Pradesh Wi-Fi accuracy and finds an overseas city', async (
 });
 
 test('navigates between SPA views, ranks windows, exports events and shares local times', async ({ page, context }) => {
-  const response = await page.request.post('/api/v1/profiles', { data: {
+  const guest = await page.request.get('/api/v1/auth/session');
+  const token = guest.headers()['x-visitor-id'];
+  const headers = { 'X-Visitor-Id': token };
+  await page.addInitScript(token => sessionStorage.setItem('goodtime-guest-token', token), token);
+  const response = await page.request.post('/api/v1/profiles', { headers, data: {
     profileName: 'Browser planning test', languageCode: 'en', birthNakshatra: 'ROHINI',
     location: { lat: 16.573, lng: 80.3575, tz: 'Asia/Kolkata', tradition: 'TELUGU' },
   } });
@@ -56,7 +60,32 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await expect(page.getByRole('heading', { name: 'October 2028' })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('button', { name: /Diwali/ })).toBeVisible();
   } finally {
-    await page.request.delete('/api/v1/profiles/' + id);
+    await page.request.delete('/api/v1/profiles/' + id, { headers });
+  }
+});
+
+test('keeps a guest profile on reload but starts fresh after closing the tab', async ({ page, context }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('goodtime-guest-token'))).toMatch(/^[\w-]{43}$/);
+  const token = await page.evaluate(() => sessionStorage.getItem('goodtime-guest-token'));
+  const headers = { 'X-Visitor-Id': token };
+  const created = await page.request.post('/api/v1/profiles', { headers, data: {
+    profileName: 'Temporary Guest Profile', languageCode: 'en',
+    location: { lat: 16.573, lng: 80.3575, tz: 'Asia/Kolkata' },
+  } });
+  expect(created.ok()).toBe(true);
+  try {
+    await page.goto('/#profiles');
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Temporary Guest Profile ·/ })).toBeVisible();
+    await page.close();
+    const newTab = await context.newPage();
+    await newTab.goto('/#profiles');
+    await expect(newTab.getByRole('heading', { name: 'Set up your first profile' })).toBeVisible();
+    expect(await context.cookies()).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: 'gt_visitor_id' })]));
+  } finally {
+    await context.request.delete('/api/v1/profiles/' + (await created.json()).id, { headers });
   }
 });
 

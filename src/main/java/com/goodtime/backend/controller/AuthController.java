@@ -36,20 +36,20 @@ public class AuthController {
                                     HttpServletRequest request,
                                     HttpServletResponse response) {
         AuthService.SignInResult result = auth.signInWithGoogle(visitor, body);
-        writeCookie(result.visitor(), result.keepSignedIn() ? Duration.ofDays(365) : null, request, response);
+        writeCookie(result.visitor().token(), result.keepSignedIn() ? Duration.ofDays(365) : null, request, response);
         return result.session();
     }
 
     @PostMapping("/logout")
     AuthDtos.SessionResponse logout(HttpServletRequest request, HttpServletResponse response) {
         AuthService.SignInResult result = auth.logout();
-        writeCookie(result.visitor(), Duration.ofDays(365), request, response);
+        response.setHeader(VisitorFilter.HEADER, result.visitor().token());
+        writeCookie("", Duration.ZERO, request, response);
         return result.session();
     }
 
-    private void writeCookie(Visitor visitor, Duration maxAge, HttpServletRequest request, HttpServletResponse response) {
-        response.setHeader(VisitorFilter.HEADER, visitor.token());
+    private void writeCookie(String token, Duration maxAge, HttpServletRequest request, HttpServletResponse response) {
         response.setHeader(HttpHeaders.SET_COOKIE,
-                VisitorFilter.sessionCookie(visitor.token(), maxAge, secure || request.isSecure()));
+                VisitorFilter.sessionCookie(token, maxAge, secure || request.isSecure()));
     }
 }

@@ -16,18 +16,24 @@ public class ProfileService {
     private final LocationService locations;
     private final ReferenceData reference;
     private final Clock clock;
+    private final GuestProfiles guests;
 
     public ProfileService(UserProfileRepository profiles, VisitorRepository visitors, LocationService locations,
-                          ReferenceData reference, Clock clock) {
+                          ReferenceData reference, Clock clock, GuestProfiles guests) {
         this.profiles = profiles;
         this.visitors = visitors;
         this.locations = locations;
         this.reference = reference;
         this.clock = clock;
+        this.guests = guests;
     }
 
     @Transactional
     public ProfileDtos.ListResponse list(Visitor visitor) {
+        if (visitor.googleAccountId() == null) {
+            var snapshot = guests.get(visitor.id());
+            return new ProfileDtos.ListResponse(snapshot.active(), snapshot.profiles().stream().map(this::response).toList());
+        }
         UUID active = visitors.findById(visitor.id()).orElseThrow().activeProfileId();
         return new ProfileDtos.ListResponse(active, profiles.findAllByVisitorIdOrderByCreatedAtAscIdAsc(visitor.id())
                 .stream().map(this::response).toList());
@@ -38,6 +44,15 @@ public class ProfileService {
         Visitor owner = lock(visitor);
         var profile = new UserProfile(owner.id(), clock.instant());
         apply(profile, request, true);
+        if (owner.googleAccountId() == null) {
+            var snapshot = guests.get(owner.id());
+            var list = new ArrayList<>(snapshot.profiles());
+            list.add(profile);
+            UUID active = snapshot.active() == null || Boolean.TRUE.equals(request.activate()) ? profile.id() : snapshot.active();
+            var result = response(profile);
+            guests.save(owner.id(), active, list);
+            return result;
+        }
         profile = profiles.saveAndFlush(profile);
         if (owner.activeProfileId() == null || Boolean.TRUE.equals(request.activate())) owner.activate(profile.id());
         return response(profile);
@@ -45,8 +60,17 @@ public class ProfileService {
 
     @Transactional
     public ProfileDtos.Response update(Visitor visitor, UUID id, ProfileDtos.Request request) {
-        lock(visitor);
-        UserProfile profile = owned(visitor, id);
+        Visitor owner = lock(visitor);
+        UserProfile profile = owned(owner, id);
+        if (owner.googleAccountId() == null) {
+            var updated = profile.copyFor(owner.id());
+            apply(updated, request, false);
+            var result = response(updated);
+            var snapshot = guests.get(owner.id());
+            guests.save(owner.id(), snapshot.active(), snapshot.profiles().stream()
+                    .map(item -> item.id().equals(id) ? updated : item).toList());
+            return result;
+        }
         apply(profile, request, false);
         return response(profile);
     }
@@ -54,6 +78,12 @@ public class ProfileService {
     @Transactional
     public ProfileDtos.Activation activate(Visitor visitor, UUID id) {
         Visitor owner = lock(visitor);
+        if (owner.googleAccountId() == null) {
+            var snapshot = guests.get(owner.id());
+            guestProfile(snapshot, id);
+            guests.save(owner.id(), id, snapshot.profiles());
+            return new ProfileDtos.Activation(id);
+        }
         owner.activate(owned(visitor, id).id());
         return new ProfileDtos.Activation(id);
     }
@@ -61,6 +91,14 @@ public class ProfileService {
     @Transactional
     public void delete(Visitor visitor, UUID id) {
         Visitor owner = lock(visitor);
+        if (owner.googleAccountId() == null) {
+            var snapshot = guests.get(owner.id());
+            guestProfile(snapshot, id);
+            var remaining = snapshot.profiles().stream().filter(profile -> !profile.id().equals(id)).toList();
+            UUID active = id.equals(snapshot.active()) ? remaining.stream().findFirst().map(UserProfile::id).orElse(null) : snapshot.active();
+            guests.save(owner.id(), active, remaining);
+            return;
+        }
         UserProfile profile = owned(visitor, id);
         if (id.equals(owner.activeProfileId())) {
             UUID next = profiles.findAllByVisitorIdOrderByCreatedAtAscIdAsc(visitor.id()).stream()
@@ -73,6 +111,11 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public UserProfile selected(Visitor visitor, UUID requested) {
+        if (visitor.googleAccountId() == null) {
+            var snapshot = guests.get(visitor.id());
+            var id = requested == null ? snapshot.active() : requested;
+            return id == null ? null : guestProfile(snapshot, id);
+        }
         if (requested != null) return owned(visitor, requested);
         UUID active = visitors.findById(visitor.id()).orElseThrow().activeProfileId();
         return active == null ? null : profiles.findByIdAndVisitorId(active, visitor.id()).orElse(null);
@@ -100,7 +143,13 @@ public class ProfileService {
     }
 
     private UserProfile owned(Visitor visitor, UUID id) {
+        if (visitor.googleAccountId() == null) return guestProfile(guests.get(visitor.id()), id);
         return profiles.findByIdAndVisitorId(id, visitor.id()).orElseThrow(() -> new MissingResourceException("Profile not found."));
+    }
+
+    private UserProfile guestProfile(GuestProfiles.Snapshot snapshot, UUID id) {
+        return snapshot.profiles().stream().filter(profile -> profile.id().equals(id)).findFirst()
+                .orElseThrow(() -> new MissingResourceException("Profile not found."));
     }
 
     private ProfileDtos.Response response(UserProfile profile) {

@@ -77,6 +77,15 @@ public class UserProfile {
 
     public UUID id() { return id; }
     public void transferTo(UUID owner) { visitorId = owner; }
+    public UserProfile copyFor(UUID owner) {
+        var copy = new UserProfile();
+        copy.id = id;
+        copy.visitorId = owner;
+        copy.createdAt = createdAt;
+        copy.update(profileName, languageCode, dob, birthNakshatra, place(), locationFallback, traditionOverride,
+                showYoga, showKarana, showGulika, rules(), updatedAt);
+        return copy;
+    }
     public String profileName() { return profileName; }
     public String languageCode() { return languageCode; }
     public LocalDate dob() { return dob; }

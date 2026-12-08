@@ -44,16 +44,20 @@ public class VisitorFilter extends OncePerRequestFilter {
         String cookie = request.getCookies() == null ? null : Arrays.stream(request.getCookies())
                 .filter(item -> COOKIE.equals(item.getName())).map(Cookie::getValue).findFirst().orElse(null);
         String header = request.getHeader(HEADER);
-        Visitor visitor = sessions.session(header == null || header.isBlank() ? cookie : header);
+        Visitor visitor = header == null || header.isBlank() ? sessions.cookieSession(cookie) : sessions.session(header);
         if (policy != null && !limits.allow(policy, visitor.id().toString(), true)) {
             limits.reject(response);
             return;
         }
         request.setAttribute(ATTRIBUTE, visitor);
-        response.setHeader(HEADER, visitor.token());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
-        if (!visitor.token().equals(cookie)) {
-            response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(visitor.token(), Duration.ofDays(365), secure || request.isSecure()));
+        if (visitor.googleAccountId() == null) {
+            if (!request.getRequestURI().equals(request.getContextPath() + "/api/v1/auth/google")) {
+                response.setHeader(HEADER, visitor.token());
+            }
+            if (cookie != null && (header == null || header.isBlank())) {
+                response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie("", Duration.ZERO, secure || request.isSecure()));
+            }
         }
         chain.doFilter(request, response);
     }

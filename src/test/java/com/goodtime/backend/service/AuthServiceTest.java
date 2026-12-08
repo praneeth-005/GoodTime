@@ -26,7 +26,7 @@ class AuthServiceTest {
         var visitorService = mock(VisitorService.class);
         var verifier = mock(GoogleTokenVerifier.class);
         var service = new AuthService(accounts, visitors, mock(UserProfileRepository.class), visitorService, verifier,
-                Clock.fixed(NOW, ZoneOffset.UTC), "test-client.apps.googleusercontent.com");
+                Clock.fixed(NOW, ZoneOffset.UTC), new GuestProfiles(Clock.fixed(NOW, ZoneOffset.UTC)), "test-client.apps.googleusercontent.com");
 
         var current = new Visitor("tok1", NOW);
         var existingAccount = new GoogleAccount("sub-123", "user@example.com", "Ananya", "https://pic", NOW);
@@ -52,7 +52,8 @@ class AuthServiceTest {
     @Test
     void rejectsGoogleSignInWhenClientIdIsMissing() {
         var service = new AuthService(mock(GoogleAccountRepository.class), mock(VisitorRepository.class),
-                mock(UserProfileRepository.class), mock(VisitorService.class), mock(GoogleTokenVerifier.class), Clock.fixed(NOW, ZoneOffset.UTC), "");
+                mock(UserProfileRepository.class), mock(VisitorService.class), mock(GoogleTokenVerifier.class),
+                Clock.fixed(NOW, ZoneOffset.UTC), new GuestProfiles(Clock.fixed(NOW, ZoneOffset.UTC)), "");
 
         assertThatThrownBy(() -> service.signInWithGoogle(new Visitor("tok", NOW),
                 new AuthDtos.GoogleSignInRequest("acc", null, true)))
@@ -69,7 +70,7 @@ class AuthServiceTest {
         when(visitorService.session(null)).thenReturn(fresh);
 
         var service = new AuthService(accounts, visitors, mock(UserProfileRepository.class), visitorService, mock(GoogleTokenVerifier.class),
-                Clock.fixed(NOW, ZoneOffset.UTC), "test-client");
+                Clock.fixed(NOW, ZoneOffset.UTC), new GuestProfiles(Clock.fixed(NOW, ZoneOffset.UTC)), "test-client");
 
         var result = service.logout();
 

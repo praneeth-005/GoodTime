@@ -13,7 +13,7 @@ export const information = {
     ['Why might a festival date vary?', 'The date depends on the local Tithi and the observance’s traditional reference time. Regional calendars can apply additional rules.'],
   ]],
   privacy: ['Privacy', [
-    'Goodtime stores profiles, saved locations, and calculation preferences to provide personalized timings. A visitor cookie keeps profiles associated with your browser.',
+    'Guest profiles are temporary. Sign in to save them.',
     'If you use Google Sign-In, Goodtime stores the Google account identifier, email, display name, and avatar URL to recognize your account.',
     'Contact messages and reply email addresses are sent to Goodtime’s server. Browser notifications require your permission. Exported calendar events contain the location and event details shown in the export.',
   ]],

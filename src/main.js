@@ -53,7 +53,13 @@ let visibleHash;
 let clock = '12';
 let finder = { activity: 'TRAVEL', days: 14 };
 let finderController;
-try { if (localStorage.getItem('goodtime-clock-format') === '24') clock = '24'; } catch { /* Display preference is optional. */ }
+function loadClock() {
+  try {
+    const storage = auth?.authenticated ? localStorage : sessionStorage;
+    clock = storage.getItem('goodtime-clock-format') === '24' ? '24' : '12';
+  } catch { /* Display preference is optional. */ }
+}
+loadClock();
 
 const paintIcons = () => createIcons({ icons, attrs: { 'stroke-width': 1.7 } });
 const activeProfile = () => session?.profiles.find(profile => profile.id === session.activeProfileId);
@@ -190,19 +196,16 @@ async function runBoot() {
   metadata = cachedMetadata();
   warmBackend();
   render();
-  const metaPromise = metadata ? Promise.resolve(metadata) : fetchMetadata();
   const currentInitialView = route().view;
   try {
+    auth = await api('/auth/session');
+    const metaPromise = metadata ? Promise.resolve(metadata) : fetchMetadata();
     const needsMetaImmediately = ['onboarding', 'profiles', 'guide'].includes(currentInitialView);
     if (needsMetaImmediately) {
-      const [loadedAuth, loadedSession, loadedMeta] = await Promise.all([api('/auth/session'), api('/profiles'), metaPromise]);
-      auth = loadedAuth;
+      const [loadedSession, loadedMeta] = await Promise.all([api('/profiles'), metaPromise]);
       session = loadedSession;
       metadata = loadedMeta;
     } else {
-      const [loadedAuth, loadedSession] = await Promise.all([api('/auth/session'), api('/profiles')]);
-      auth = loadedAuth;
-      session = loadedSession;
       void metaPromise.then(loaded => {
         metadata = loaded;
         const currentView = route().view;
@@ -211,10 +214,12 @@ async function runBoot() {
       }).catch(error => {
         if (['onboarding', 'profiles', 'guide'].includes(route().view)) report(error, boot);
       });
+      session = await api('/profiles');
     }
     persistAuthHints(auth);
     authHint = Boolean(auth?.authenticated);
-    initializeLocale(activeProfile()?.languageCode);
+    initializeLocale(activeProfile()?.languageCode, auth.authenticated);
+    loadClock();
   } catch (error) {
     session = null;
     if (route().view !== 'login') report(error, boot);
@@ -926,6 +931,8 @@ function startGoogleSso() {
         authHint = Boolean(auth?.authenticated);
         session = await api('/profiles');
         clearReminders();
+        initializeLocale(activeProfile()?.languageCode, true);
+        loadClock();
         if (activeProfile()?.languageCode) setLocale(activeProfile().languageCode);
         try { sessionStorage.removeItem('goodtime-guest'); } catch { /* Optional. */ }
         guestMode = false;
@@ -956,6 +963,8 @@ async function logoutGoogleSso() {
     persistAuthHints(auth);
     authHint = false;
     session = await api('/profiles');
+    initializeLocale(undefined, false);
+    loadClock();
     clearReminders();
     drafts.clear();
     selectedProfileId = undefined;
@@ -1030,7 +1039,10 @@ document.addEventListener('change', event => {
     }
     if (field.name === 'clock') {
       clock = field.value;
-      try { localStorage.setItem('goodtime-clock-format', clock); } catch { /* No profile data is stored locally. */ }
+      try {
+        const storage = auth?.authenticated ? localStorage : sessionStorage;
+        storage.setItem('goodtime-clock-format', clock);
+      } catch { /* Display preference is optional. */ }
       render();
     }
     if (rules.some(([key]) => key === field.name) || ['tradition', 'birthNakshatra'].includes(field.name)) {

@@ -12,6 +12,8 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class AuthService {
@@ -24,9 +26,10 @@ public class AuthService {
     private final GoogleTokenVerifier verifier;
     private final Clock clock;
     private final String googleClientId;
+    private final GuestProfiles guests;
 
     public AuthService(GoogleAccountRepository accounts, VisitorRepository visitors, UserProfileRepository profiles, VisitorService visitorService,
-                       GoogleTokenVerifier verifier, Clock clock,
+                       GoogleTokenVerifier verifier, Clock clock, GuestProfiles guests,
                        @Value("${goodtime.google-client-id:}") String googleClientId) {
         this.accounts = accounts;
         this.visitors = visitors;
@@ -34,6 +37,7 @@ public class AuthService {
         this.visitorService = visitorService;
         this.verifier = verifier;
         this.clock = clock;
+        this.guests = guests;
         this.googleClientId = googleClientId == null ? "" : googleClientId.strip();
     }
 
@@ -96,12 +100,24 @@ public class AuthService {
     }
 
     private void mergeGuest(Visitor guest, Visitor target) {
+        var temporary = guests.take(guest.id());
+        if (!temporary.profiles().isEmpty()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) guests.restore(guest.id(), temporary);
+                }
+            });
+        }
         var moving = profiles.findAllByVisitorIdOrderByCreatedAtAscIdAsc(guest.id());
-        if (moving.isEmpty()) return;
-        var guestActive = guest.activeProfileId();
-        guest.activate(null);
-        visitors.flush();
+        if (moving.isEmpty() && temporary.profiles().isEmpty()) return;
+        var guestActive = temporary.active() == null ? guest.activeProfileId() : temporary.active();
+        if (guest.activeProfileId() != null) {
+            guest.activate(null);
+            visitors.flush();
+        }
         moving.forEach(profile -> profile.transferTo(target.id()));
+        profiles.saveAll(temporary.profiles().stream().map(profile -> profile.copyFor(target.id())).toList());
         profiles.flush();
         if (target.activeProfileId() == null) {
             target.activate(guestActive == null ? moving.getFirst().id() : guestActive);

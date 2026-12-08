@@ -41,43 +41,42 @@ A first visit shows the onboarding prompt. Choose a language, enter the birth da
 
 ## API examples
 
-The first API request creates an anonymous visitor. Keep the `gt_visitor_id` cookie or send the returned token in the `X-Visitor-Id` header. A visitor token grants access to that visitor’s profiles, so keep it private. Browser requests using cookies across origins should send credentials. The first created profile becomes active, and a timeline request without `profileId` uses the active profile when present.
+Guests send the token returned in `X-Visitor-Id`. The browser keeps that token in the current tab’s session storage. Refreshing keeps the same guest session, and a fresh tab starts a new one. Guest profiles are held in API memory and expire after 24 hours of inactivity or when the API process restarts. Google sign-in moves profiles to PostgreSQL and uses the `gt_visitor_id` cookie. Keep any visitor token private. The first created profile becomes active, and a timeline request without `profileId` uses the active profile when present.
 
 These examples use POSIX shell syntax. On Windows, use `curl.exe` and adapt the variable syntax or use Swagger UI.
 
 ```sh
 API=http://localhost:8080/api/v1
 
-# Initialize and retain the visitor session.
-curl -i -c goodtime.cookies "$API/profiles"
+# Initialize a temporary guest session. Copy the X-Visitor-Id response header.
+curl -i "$API/auth/session"
+VISITOR_TOKEN='<X-Visitor-Id value>'
 
 # Resolve coordinates the visitor supplied.
-curl -b goodtime.cookies -H 'Content-Type: application/json' \
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"lat":16.573,"lng":80.3575,"tz":"Asia/Kolkata"}' "$API/location/resolve"
 
-curl -b goodtime.cookies \
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" \
   "$API/panchang/nakshatra-windows?dob=2000-06-15&lat=16.5730&lng=80.3575&tz=Asia%2FKolkata"
 
-curl -b goodtime.cookies -H 'Content-Type: application/json' \
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"profileName":"My profile","languageCode":"en","birthNakshatra":"ANURADHA","location":{"lat":16.573,"lng":80.3575,"tz":"Asia/Kolkata","tradition":"TELUGU"}}' \
   "$API/profiles"
 
-curl -b goodtime.cookies "$API/muhurat/now"
-curl -b goodtime.cookies "$API/muhurat/timeline?startDate=2026-12-06&days=3&page=1"
-curl -b goodtime.cookies "$API/muhurat/finder?activity=TRAVEL&days=14"
-curl -b goodtime.cookies -H 'Content-Type: application/json' \
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" "$API/muhurat/now"
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" "$API/muhurat/timeline?startDate=2026-12-06&days=3&page=1"
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" "$API/muhurat/finder?activity=TRAVEL&days=14"
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"startDate":"2026-12-06","days":1,"rules":{"rahu":"NOT_USED","yama":"OKAY"}}' \
   "$API/muhurat/timeline/preview"
 
-curl -b goodtime.cookies "$API/calendar/2026/11?lang=hi"
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" "$API/calendar/2026/11?lang=hi"
 curl "$API/meta/languages"
 curl "$API/meta/nakshatras?lang=te"
 
-curl -b goodtime.cookies -H 'Content-Type: application/json' \
+curl -H "X-Visitor-Id: $VISITOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"email":"review@example.com","message":"Feedback for the Goodtime team."}' "$API/contact"
 ```
-
-The cookie file contains an active session and can be deleted after trying the examples.
 
 | Resource | Endpoints |
 | --- | --- |

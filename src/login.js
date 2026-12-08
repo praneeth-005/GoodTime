@@ -55,7 +55,8 @@ export function loginView({ auth, busy, error, notice, keepSignedIn }) {
        <div class="login-divider">${esc(t("or"))}</div>
        <button type="button" class="btn-login-secondary" data-action="continue-guest">
          ${esc(t("Continue as guest"))}
-       </button>`;
+       </button>
+       <p class="feedback">${esc(t('Guest profiles are temporary. Sign in to save them.'))}</p>`;
 
 const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <polygon points="0,0 380,0 240,290 0,250" fill="#FCF8EF"/>

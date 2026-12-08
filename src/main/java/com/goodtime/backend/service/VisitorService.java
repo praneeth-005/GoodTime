@@ -23,10 +23,19 @@ public class VisitorService {
 
     @Transactional
     public Visitor session(String token) {
+        return session(token, false);
+    }
+
+    @Transactional
+    public Visitor cookieSession(String token) {
+        return session(token, true);
+    }
+
+    private Visitor session(String token, boolean signedInOnly) {
         Instant now = clock.instant();
         if (token != null && TOKEN.matcher(token).matches()) {
             var existing = visitors.findByToken(token);
-            if (existing.isPresent()) {
+            if (existing.isPresent() && (!signedInOnly || existing.get().googleAccountId() != null)) {
                 Visitor visitor = existing.get();
                 Instant threshold = now.minus(Duration.ofMinutes(5));
                 if (visitor.lastSeenAt().isBefore(threshold)) visitors.touch(visitor.id(), now, threshold);

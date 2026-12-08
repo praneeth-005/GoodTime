@@ -67,18 +67,22 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void visitorCookieAndProfilesArePersistentAndIsolated() throws Exception {
+    void guestProfilesAreTemporaryAndRequireTheTabToken() throws Exception {
         var first = mvc.perform(get("/api/v1/profiles"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.profiles").isEmpty())
-                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("HttpOnly"))).andReturn().getResponse();
+                .andExpect(header().doesNotExist("Set-Cookie")).andReturn().getResponse();
         String token = first.getHeader(HEADER);
         assertThat(token).matches("[a-zA-Z0-9_-]{43}");
         String mine = create(token, "My profile");
         String family = create(token, "Family profile");
         var cookie = new Cookie("gt_visitor_id", token);
         mvc.perform(get("/api/v1/profiles").cookie(cookie)).andExpect(status().isOk())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")))
+                .andExpect(jsonPath("$.profiles").isEmpty());
+        mvc.perform(get("/api/v1/profiles").header(HEADER, token)).andExpect(status().isOk())
                 .andExpect(header().string(HEADER, token)).andExpect(jsonPath("$.activeProfileId").value(mine))
                 .andExpect(jsonPath("$.profiles.length()").value(2));
+        assertThat(jdbc.queryForObject("select count(*) from user_profiles where id = ?", Long.class, UUID.fromString(mine))).isZero();
 
         mvc.perform(put("/api/v1/profiles/" + family).header(HEADER, token).contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -213,11 +217,13 @@ class ApiIntegrationTest {
         String imported = create(guest, "Guest profile");
         assertThat(googleSignIn(guest)).isEqualTo(account);
         assertThat(googleSignIn(guest)).isEqualTo(account);
-        mvc.perform(get("/api/v1/profiles").header(HEADER, account))
+        mvc.perform(get("/api/v1/profiles").cookie(new Cookie("gt_visitor_id", account)))
                 .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(HEADER))
                 .andExpect(jsonPath("$.activeProfileId").value(originalProfile))
                 .andExpect(jsonPath("$.profiles.length()").value(2))
                 .andExpect(jsonPath("$.profiles[*].id", org.hamcrest.Matchers.hasItem(imported)));
+        assertThat(jdbc.queryForObject("select count(*) from user_profiles where id = ?", Long.class, UUID.fromString(imported))).isEqualTo(1);
         mvc.perform(get("/api/v1/profiles").header(HEADER, guest))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.profiles").isEmpty());
     }
@@ -278,6 +284,7 @@ class ApiIntegrationTest {
         return mvc.perform(post("/api/v1/auth/google").header(HEADER, token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accessToken\":\"valid-google-token\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.authenticated").value(true))
-                .andReturn().getResponse().getHeader(HEADER);
+                .andExpect(header().doesNotExist(HEADER))
+                .andReturn().getResponse().getCookie("gt_visitor_id").getValue();
     }
 }

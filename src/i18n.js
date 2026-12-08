@@ -7,13 +7,21 @@ export const languages = {
 };
 let language = 'en';
 let selectedLanguage;
+let persistent = false;
 try {
-  selectedLanguage = localStorage.getItem('goodtime-ui-language');
+  selectedLanguage = sessionStorage.getItem('goodtime-ui-language');
   if (Object.hasOwn(languages, selectedLanguage)) language = selectedLanguage;
 } catch { /* Locale selection remains usable without storage. */ }
 
 export const locale = () => language;
-export function initializeLocale(profileLanguage) {
+export function initializeLocale(profileLanguage, signedIn = persistent) {
+  if (signedIn !== persistent) {
+    persistent = signedIn;
+    try {
+      const storage = persistent ? localStorage : sessionStorage;
+      selectedLanguage = storage.getItem('goodtime-ui-language');
+    } catch { selectedLanguage = null; }
+  }
   const next = selectedLanguage || profileLanguage;
   language = Object.hasOwn(languages, next) ? next : 'en';
   document.documentElement.lang = language;
@@ -22,7 +30,10 @@ export function initializeLocale(profileLanguage) {
 export function setLocale(code) {
   selectedLanguage = code;
   initializeLocale();
-  try { localStorage.setItem('goodtime-ui-language', language); } catch { /* Optional. */ }
+  try {
+    const storage = persistent ? localStorage : sessionStorage;
+    storage.setItem('goodtime-ui-language', language);
+  } catch { /* Optional. */ }
 }
 
 export function t(message, values = {}) {
