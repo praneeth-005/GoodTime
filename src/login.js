@@ -101,6 +101,10 @@ export function mountLoginCanvas(canvas) {
   let backRidge = [];
   let frontRidge = [];
   let particles = [];
+  let targetX = 0;
+  let targetY = 0;
+  let curX = 0;
+  let curY = 0;
 
   // Unit icosahedron geometry
   const t = (1 + Math.sqrt(5)) / 2;
@@ -128,7 +132,8 @@ export function mountLoginCanvas(canvas) {
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Deterministic pseudo-random sky mesh
+    // Deterministic pseudo-random sky mesh (padded so parallax shifts never reveal bare edges)
+    const pad = 28;
     const cols = 6;
     const rows = 7;
     const pts = [];
@@ -137,7 +142,7 @@ export function mountLoginCanvas(canvas) {
       for (let c = 0; c <= cols; c++) {
         const jx = (c === 0 || c === cols) ? 0 : Math.sin(r * 12.9898 + c * 78.233) * 18;
         const jy = (r === 0 || r === rows) ? 0 : Math.cos(r * 45.164 + c * 19.317) * 16;
-        row.push([c * (width / cols) + jx, r * (height / rows) + jy]);
+        row.push([-pad + c * ((width + pad * 2) / cols) + jx, -pad + r * ((height + pad * 2) / rows) + jy]);
       }
       pts.push(row);
     }
@@ -151,21 +156,21 @@ export function mountLoginCanvas(canvas) {
       }
     }
 
-    // Back & front low-poly mountain ridges
+    // Back & front low-poly mountain ridges (padded horizontally & vertically for parallax)
     const makeRidge = (yBase, amp, palette) => {
       const tris = [];
       const steps = 10;
-      const dx = width / steps;
+      const dx = (width + pad * 2) / steps;
       const top = [];
       for (let i = 0; i <= steps; i++) {
         const wave = Math.sin(i * 1.15 + yBase) * amp + Math.cos(i * 2.1) * (amp * 0.45);
-        top.push([i * dx, height * yBase + wave]);
+        top.push([-pad + i * dx, height * yBase + wave]);
       }
       for (let i = 0; i < steps; i++) {
         const midX = (top[i][0] + top[i + 1][0]) / 2;
         const midY = (top[i][1] + top[i + 1][1]) / 2 + amp * 0.85;
-        const b1 = [top[i][0], height + 8];
-        const b2 = [top[i + 1][0], height + 8];
+        const b1 = [top[i][0], height + pad];
+        const b2 = [top[i + 1][0], height + pad];
         tris.push({ pts: [top[i], top[i + 1], [midX, midY]], color: palette[i % palette.length] });
         tris.push({ pts: [top[i], [midX, midY], b1], color: palette[(i + 1) % palette.length] });
         tris.push({ pts: [top[i + 1], b2, [midX, midY]], color: palette[(i + 2) % palette.length] });
@@ -209,23 +214,31 @@ export function mountLoginCanvas(canvas) {
     return pts;
   }
 
-  function renderFrame(timeMs) {
-    if (!canvas.isConnected) { frameId = 0; return; }
-    const sec = timeMs * 0.001;
-    ctx.clearRect(0, 0, width, height);
-
-    for (const tri of skyTris) {
+  function drawTris(tris, ox, oy) {
+    for (const tri of tris) {
       ctx.fillStyle = tri.color;
       ctx.beginPath();
-      ctx.moveTo(tri.pts[0][0], tri.pts[0][1]);
-      ctx.lineTo(tri.pts[1][0], tri.pts[1][1]);
-      ctx.lineTo(tri.pts[2][0], tri.pts[2][1]);
+      ctx.moveTo(tri.pts[0][0] + ox, tri.pts[0][1] + oy);
+      ctx.lineTo(tri.pts[1][0] + ox, tri.pts[1][1] + oy);
+      ctx.lineTo(tri.pts[2][0] + ox, tri.pts[2][1] + oy);
       ctx.closePath();
       ctx.fill();
     }
+  }
 
-    const cx = width * 0.5;
-    const cy = height * 0.46;
+  function renderFrame(timeMs) {
+    if (!canvas.isConnected) { frameId = 0; return; }
+    const sec = timeMs * 0.001;
+    if (!reduced) {
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+    }
+    ctx.clearRect(0, 0, width, height);
+
+    drawTris(skyTris, -curX * 7, -curY * 5);
+
+    const cx = width * 0.5 + curX * 16;
+    const cy = height * 0.46 + curY * 12;
     const scale = Math.min(width, height) * 0.125;
 
     // Warm halo behind icosahedron
@@ -239,8 +252,8 @@ export function mountLoginCanvas(canvas) {
 
     // Floating diamonds
     for (const p of particles) {
-      const px = p.x * width;
-      const py = p.y * height + Math.sin(sec * p.speed + p.phase) * 5;
+      const px = p.x * width + curX * 12;
+      const py = p.y * height + Math.sin(sec * p.speed + p.phase) * 5 + curY * 9;
       ctx.fillStyle = 'rgba(217, 119, 6, 0.45)';
       ctx.beginPath();
       ctx.moveTo(px, py - p.size);
@@ -251,12 +264,16 @@ export function mountLoginCanvas(canvas) {
       ctx.fill();
     }
 
-    // Back halves of rings
-    drawRing(cx, cy, scale * 2.35, 1.24, 0.28, 0.16, 'rgba(203, 213, 225, 0.75)');
-    drawRing(cx, cy, scale * 1.72, 0.96, -0.58, 0.25, 'rgba(217, 119, 6, 0.75)');
+    // Back halves of rings (subtly tilted with pointer)
+    const silverRx = 1.24 + curY * 0.14;
+    const silverRy = 0.28 + curX * 0.18;
+    const goldRx = 0.96 + curY * 0.16;
+    const goldRy = -0.58 + curX * 0.2;
+    drawRing(cx, cy, scale * 2.35, silverRx, silverRy, 0.16, 'rgba(203, 213, 225, 0.75)');
+    drawRing(cx, cy, scale * 1.72, goldRx, goldRy, 0.25, 'rgba(217, 119, 6, 0.75)');
 
     // Faceted 3D amber icosahedron
-    const rotVerts = rawVerts.map(v => rotate(v, 0.35 + sec * 0.22, sec * 0.38, 0.15));
+    const rotVerts = rawVerts.map(v => rotate(v, 0.35 + sec * 0.22 + curY * 0.28, sec * 0.38 + curX * 0.36, 0.15));
     const light = [0.45, -0.65, 0.61];
     const sorted = faces.map(([a, b, c]) => {
       const va = rotVerts[a], vb = rotVerts[b], vc = rotVerts[c];
@@ -287,7 +304,7 @@ export function mountLoginCanvas(canvas) {
     }
 
     // Orbiting tetrahedral satellites on gold & silver rings
-    const satGold = rotate([Math.cos(sec * 0.55) * scale * 1.72, Math.sin(sec * 0.55) * scale * 1.72, 0], 0.96, -0.58, 0.25);
+    const satGold = rotate([Math.cos(sec * 0.55) * scale * 1.72, Math.sin(sec * 0.55) * scale * 1.72, 0], goldRx, goldRy, 0.25);
     ctx.fillStyle = '#DC2626';
     ctx.beginPath();
     ctx.moveTo(cx + satGold[0], cy + satGold[1] - 10);
@@ -296,7 +313,7 @@ export function mountLoginCanvas(canvas) {
     ctx.closePath();
     ctx.fill();
 
-    const satSilver = rotate([Math.cos(sec * -0.4 + 1.2) * scale * 2.35, Math.sin(sec * -0.4 + 1.2) * scale * 2.35, 0], 1.24, 0.28, 0.16);
+    const satSilver = rotate([Math.cos(sec * -0.4 + 1.2) * scale * 2.35, Math.sin(sec * -0.4 + 1.2) * scale * 2.35, 0], silverRx, silverRy, 0.16);
     ctx.fillStyle = '#F8FAFC';
     ctx.strokeStyle = '#94A3B8';
     ctx.lineWidth = 1;
@@ -308,22 +325,31 @@ export function mountLoginCanvas(canvas) {
     ctx.fill();
     ctx.stroke();
 
-    // Mountains
-    for (const tri of [...backRidge, ...frontRidge]) {
-      ctx.fillStyle = tri.color;
-      ctx.beginPath();
-      ctx.moveTo(tri.pts[0][0], tri.pts[0][1]);
-      ctx.lineTo(tri.pts[1][0], tri.pts[1][1]);
-      ctx.lineTo(tri.pts[2][0], tri.pts[2][1]);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // Parallax mountain ridges
+    drawTris(backRidge, curX * 10, curY * 5);
+    drawTris(frontRidge, curX * 20, curY * 9);
 
     if (!reduced) frameId = requestAnimationFrame(renderFrame);
   }
 
   buildScene();
-  const onResize = () => { if (canvas.isConnected) buildScene(); else window.removeEventListener('resize', onResize); };
+  const card = canvas.closest('.split-card') || canvas;
+  const onPointerMove = event => {
+    if (!canvas.isConnected) { cleanup(); return; }
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    targetX = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+    targetY = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+  };
+  const onPointerLeave = () => { targetX = 0; targetY = 0; };
+  const onResize = () => { if (canvas.isConnected) buildScene(); else cleanup(); };
+  function cleanup() {
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('pointermove', onPointerMove);
+    card.removeEventListener('pointerleave', onPointerLeave);
+  }
   window.addEventListener('resize', onResize);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  card.addEventListener('pointerleave', onPointerLeave);
   renderFrame(performance.now());
 }
