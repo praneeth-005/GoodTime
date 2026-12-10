@@ -228,13 +228,22 @@ export function calendarView(calendar, selectedDate, clock) {
     <div class="calendar-layout"><div class="card calendar-card"><div class="calendar-grid">
       ${Array.from({ length: 7 }, (_, index) => `<span class="weekday">${dateLabel('2024-01-' + String(index + 7).padStart(2, '0'), { weekday: 'short' })}</span>`).join('')}
       ${'<span aria-hidden="true"></span>'.repeat(offset)}
-      ${calendar.days.map(day => `<button type="button" class="calendar-day" data-date="${day.date}" aria-label="${dateLabel(day.date)}" aria-pressed="${day.date === date.date}">
-        <strong>${Number(day.date.slice(-2))}</strong><i class="${day.goodWindowCount ? 'good' : 'okay'}" aria-hidden="true"></i></button>`).join('')}
+      ${calendar.days.map(day => {
+        const names = (day.festivals || []).map(festivalName);
+        const label = names.length ? `${dateLabel(day.date)} · ${names.join(', ')}` : dateLabel(day.date);
+        return `<button type="button" class="calendar-day${names.length ? ' has-festival' : ''}" data-date="${day.date}" aria-label="${esc(label)}" aria-pressed="${day.date === date.date}">
+          <span class="calendar-day-head"><strong>${Number(day.date.slice(-2))}</strong><i class="${day.goodWindowCount ? 'good' : 'okay'}" aria-hidden="true"></i></span>
+          ${names.length ? `<span class="calendar-festival-chip" title="${esc(names.join(', '))}">${esc(names[0])}${names.length > 1 ? ` +${names.length - 1}` : ''}</span>` : ''}</button>`;
+      }).join('')}
     </div></div>
     <aside class="calendar-aside"><section class="card calendar-detail"><div class="spread"><h2>${shortDay(date.date)}</h2>
       <span class="badge ${date.goodWindowCount ? 'good' : 'okay'}"><i></i>${date.goodWindowCount} ${esc(t("Good Windows"))}</span></div>
       <p>${esc(t(date.tithi || 'Tithi unavailable'))} · ${esc(date.nakshatra ? nakshatraName(date.nakshatra) : t('Nakshatra unavailable'))}</p>
       <p>${esc(t("Sunrise"))} ${time(date.sunrise, calendar.location.timezone, clock)} · ${esc(t("Sunset"))} ${time(date.sunset, calendar.location.timezone, clock)}</p>
+      ${date.festivals?.length ? `<div class="calendar-detail-festivals">${date.festivals.map(festival => {
+        const index = calendar.festivals.findIndex(item => item.date === festival.date && item.name === festival.name);
+        return `<button type="button" class="button soft observance" ${index >= 0 ? `data-festival="${index}"` : ''}>${esc(festivalName(festival))}</button>`;
+      }).join('')}</div>` : ''}
       <div class="day-links"><a href="#day/${date.date}">${esc(t("View time slots"))} ${icon('arrow-right')}</a><a href="#panchang/${date.date}">${esc(t("Panchang"))} ${icon('arrow-right')}</a></div>
       </section><section class="card festival-card"><h2>${esc(t("Festivals This Month"))}</h2>
       ${calendar.festivals.length ? `<ul>${calendar.festivals.map((festival, index) => `<li><button type="button" data-festival="${index}">
