@@ -100,6 +100,7 @@ function clearError() {
 function render() {
   const installControl = `<div class="install-action" data-install-control hidden>
     <button type="button" class="button primary" data-mobile-install data-action="install-mobile">${esc(t('Install Goodtime'))}</button>
+    <progress class="install-progress" data-install-progress aria-label="${esc(t('Install Goodtime'))}" hidden></progress>
     <p class="install-status" data-install-status role="status" aria-atomic="true"></p>
   </div>`;
   document.querySelector('.skip').textContent = t('Skip to content');

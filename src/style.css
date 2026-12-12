@@ -350,6 +350,7 @@ dialog .button { justify-self: start; }
 .login-language { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-bottom: 1rem; }
 [data-install-control][hidden], [data-mobile-install][hidden] { display: none; }
 .install-action { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.install-progress { width: 100%; height: .4rem; margin-top: .4rem; accent-color: #a45700; }
 .install-status { max-width: 13rem; color: #694416; font-size: .75rem; text-align: end; }
 .install-status:not(:empty) { margin-top: .25rem; }
 .single-page {
