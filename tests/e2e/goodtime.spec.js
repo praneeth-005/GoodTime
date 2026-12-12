@@ -27,6 +27,15 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
   try {
     await context.grantPermissions(['notifications']);
     await page.goto('/#today');
+    const statusFilter = page.getByRole('combobox', { name: 'Filter time slots' });
+    for (const label of ['Go Ahead', 'Routine', 'Hold Off']) {
+      await expect(statusFilter.getByRole('option', { name: label, exact: true })).toHaveCount(1);
+    }
+    await page.getByRole('link', { name: 'Color Guide' }).click();
+    for (const label of ['Go Ahead', 'Routine', 'Hold Off']) {
+      await expect(page.getByRole('main').getByText(label, { exact: true })).toBeVisible();
+    }
+    await page.getByRole('link', { name: 'Today’s Timings' }).click();
     await page.getByRole('button', { name: 'Browser reminders' }).click();
     await page.getByRole('button', { name: 'Enable reminders' }).click();
     await expect(page.getByRole('dialog').getByRole('status')).toContainText(/reminders scheduled/);
@@ -42,7 +51,7 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('link', { name: 'Muhurat Finder' }).click();
     await page.getByRole('spinbutton', { name: 'Days to scan' }).fill('7');
-    await page.getByRole('button', { name: 'Find Good Windows' }).click();
+    await page.getByRole('button', { name: 'Find Favorable Windows' }).click();
     await expect(page.getByRole('heading', { name: 'Ranked windows' })).toBeVisible();
     const readable = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download event details (.txt)' }).first().click();

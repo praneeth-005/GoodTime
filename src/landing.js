@@ -27,7 +27,7 @@ function timingCards(now, clock) {
           <div class="timing-card-heading"><h2>${esc(t("Right now"))}</h2><span>${esc(placeLabel(location))}</span></div>
           <span class="timing-sky">${icon(isDaylight ? 'sun' : 'moon')}</span>
           <strong class="digital-time" data-live-clock>${time(now.now, zone, clock)}</strong>
-          ${badge(current?.status, ' for you')}
+          ${badge(current?.status)}
           <dl class="timing-highlights">${highlights.map(([key, label]) => {
     const periods = data.intervals.filter(period => period.label === key);
     const chosen = periods.find(period => Date.parse(period.to) > instant) || periods[0];
@@ -101,7 +101,7 @@ function landingSkeleton() {
 
 export function landingView(now, clock, timingState) {
   const cards = [
-    ['clock-3', 'Know when to begin', 'See Good, Okay, and Not Good windows at a glance. Find a favorable time for an important start and use routine windows for everyday work.'],
+    ['clock-3', 'Know when to begin', 'Find a favorable time for an important start and use routine windows for everyday work.'],
     ['calendar-days', 'Understand the Panchang', 'Explore Tithi, Nakshatra, sunrise, and traditional periods like Rahu Kalam. Use the monthly calendar to look ahead at dates and observances.'],
     ['map-pin', 'Plan for your location', 'Choose your city to see timings in local time. Add your birth star if you want a personalized view, or browse the general timings on their own.'],
   ];
@@ -113,7 +113,7 @@ export function landingView(now, clock, timingState) {
         <div class="landing-intro">
           <p class="landing-eyebrow"><i></i> ${esc(t("Personalized Hindu Panchang"))}</p>
           <h1 id="landing-title">${esc(t('Know Your Good Time Every Day'))}</h1>
-          <p class="landing-description">${esc(t("Find Good, Okay, and Not Good timing windows from the Hindu Panchang. Check your city’s timings or use your birth star to plan important beginnings with more confidence."))}</p>
+          <p class="landing-description">${esc(t("Use the Hindu Panchang to plan important beginnings around your city’s timings and birth star."))}</p>
           <div class="landing-actions">
             <a class="landing-button landing-primary" href="#onboarding">${esc(t("Find My Good Times"))} ${icon('arrow-right')}</a>
             <a class="landing-button landing-secondary" href="#today">${esc(t("View Today’s Panchang"))}</a>

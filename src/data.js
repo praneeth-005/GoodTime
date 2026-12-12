@@ -1,7 +1,7 @@
 import { locale, t } from './i18n.js';
 
-export const statuses = { GOOD: ['Good', 'good'], OKAY: ['Okay', 'okay'], NOT_GOOD: ['Not Good', 'bad'] };
-export const ruleChoices = { NOT_USED: 'Not Used', OKAY: 'Okay', NOT_GOOD: 'Not Good' };
+export const statuses = { GOOD: ['Go Ahead', 'good'], OKAY: ['Routine', 'okay'], NOT_GOOD: ['Hold Off', 'bad'] };
+export const ruleChoices = { NOT_USED: 'Not Used', OKAY: 'Routine', NOT_GOOD: 'Hold Off' };
 export const rules = [
   ['rahuRule', 'rahu', 'Rahu Kalam'], ['yamaRule', 'yama', 'Yama Gandam'], ['gulikaRule', 'gulika', 'Gulika Kalam'],
 ];

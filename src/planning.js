@@ -69,15 +69,15 @@ export function calendarActions(event, clock = '12') {
 export function finderView(state, profile, clock) {
   const results = state.result;
   return `<section class="card planning-card"><h1>${esc(t('Best Time For…'))}</h1>
-    <p>${esc(t('Rank upcoming Good windows using the selected activity, Tithi, Nakshatra, and window length.'))}</p>
+    <p>${esc(t('Rank upcoming favorable windows using the selected activity, Tithi, Nakshatra, and window length.'))}</p>
     <p class="muted">${esc(t('For marriage and housewarming, use these windows as a shortlist for a traditional consultation.'))}</p>
     <p class="muted">${esc(profile.locationLabel)} · ${esc(profile.timezone)}</p>
     <form data-form="finder" class="planning-form">
       <label>${esc(t('Activity'))}<select name="activity">${Object.entries(activities).map(([code, name]) => `<option value="${code}" ${state.activity === code ? 'selected' : ''}>${esc(t(name))}</option>`).join('')}</select></label>
       <label>${esc(t('Days to scan'))}<input name="days" type="number" min="7" max="30" value="${state.days}" required></label>
-      <button class="button primary" type="submit" ${state.loading ? 'disabled' : ''}>${esc(t('Find Good Windows'))}</button>
+      <button class="button primary" type="submit" ${state.loading ? 'disabled' : ''}>${esc(t('Find Favorable Windows'))}</button>
     </form>
-    ${state.loading ? `<p role="status">${esc(t('Finding Good windows…'))}</p>` : ''}
+    ${state.loading ? `<p role="status">${esc(t('Finding favorable windows…'))}</p>` : ''}
     ${state.error ? `<p class="feedback" role="alert">${esc(t(state.error))}</p>` : ''}
     ${results ? `<h2>${esc(t('Ranked windows'))}</h2><ol class="finder-results">${results.windows.map(window => `<li class="card finder-result">
       <strong>${esc(dateLabel(window.date))} · ${range(window.from, window.to, results.location.timezone, clock)}</strong>
@@ -85,7 +85,7 @@ export function finderView(state, profile, clock) {
       ${window.preferredTithi ? ' · ' + esc(t('Preferred Tithi')) : ''}${window.preferredNakshatra ? ' · ' + esc(t('Preferred Nakshatra')) : ''}</span>
       ${calendarActions({ ...window, date: null, title: t(activities[results.activity]),
         location: results.location.locationLabel, timezone: results.location.timezone }, clock)}</li>`).join('')}</ol>
-      ${!results.windows.length ? `<p>${esc(t('No Good windows met this activity’s minimum duration.'))}</p>` : ''}` : ''}
+      ${!results.windows.length ? `<p>${esc(t('No favorable windows met this activity’s minimum duration.'))}</p>` : ''}` : ''}
   </section>`;
 }
 
@@ -98,7 +98,7 @@ export function summaryText(day, profile, viewerZone, clock) {
   return [
     `Astralis · ${t('Daily Muhurat Summary')}`, dateLabel(day.panchang.date), profile.locationLabel,
     viewerZone === profile.timezone ? viewerZone : `${profile.timezone} | ${viewerZone}`,
-    rows.length ? t('Good windows') : t('No Good windows'), ...rows,
+    rows.length ? t('Favorable windows') : t('No favorable windows'), ...rows,
   ].join('\n');
 }
 

@@ -18,7 +18,7 @@ export const timeZoneLabel = zone => ['Asia/Kolkata', 'Asia/Calcutta'].includes(
 const coordinatesLabel = place => `${place.latitude.toFixed(4)}, ${place.longitude.toFixed(4)}`;
 export const shortDay = date => dateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' });
 export const monthTitle = month => dateLabel(`${month}-01`, { month: 'long', year: 'numeric' });
-export const badge = (status, suffix = '') => statuses[status]
+export const badge = status => statuses[status]
   ? `<span class="badge ${statuses[status][1]}"><i></i>${esc(t(statuses[status][0]))}${suffix ? ' ' + esc(t(suffix.trim())) : ''}</span>` : '';
 export const time = (instant, zone, clock) => timeLabel(instant, zone, clock);
 
@@ -145,9 +145,9 @@ export function dashboard({ now, day, profile, session, stars, clock, filter, pa
   const link = (target, label, id) => `<a class="button soft" id="${id}" href="#timeline/${target}">${label}</a>`;
   return `${accountTools(profile, session, stars)}
   <div class="dashboard-top">
-    <section class="card now-card" aria-label="${esc(t(isToday ? 'Current status' : 'First good window'))}">
-      <div class="spread"><span class="caption">${esc(t(isToday ? 'Right now' : 'First good window'))}</span>${badge((current || first)?.status, 'for you')}</div>
-      <p class="now-time" ${isToday ? 'data-live-clock' : ''}>${isToday ? time(now.now, zone, clock) : first ? time(first.from, zone, clock) : esc(t('No Good window'))}</p>
+    <section class="card now-card" aria-label="${esc(t(isToday ? 'Current status' : 'First favorable window'))}">
+      <div class="spread"><span class="caption">${esc(t(isToday ? 'Right now' : 'First favorable window'))}</span>${badge((current || first)?.status)}</div>
+      <p class="now-time" ${isToday ? 'data-live-clock' : ''}>${isToday ? time(now.now, zone, clock) : first ? time(first.from, zone, clock) : esc(t('No favorable window'))}</p>
       <p class="now-elements">${esc(nakshatra ? nakshatraName(nakshatra.name, nakshatra.number) : t('Nakshatra unavailable'))} <span>·</span> ${esc(t(tithi?.name || 'Tithi unavailable'))}</p>
       ${isToday && now.nextTransitionAt
     ? `<p class="window-description">${esc(t("Next change at"))} ${time(now.nextTransitionAt, zone, clock)} <span data-countdown></span></p>
@@ -237,7 +237,7 @@ export function calendarView(calendar, selectedDate, clock) {
       }).join('')}
     </div></div>
     <aside class="calendar-aside"><section class="card calendar-detail"><div class="spread"><h2>${shortDay(date.date)}</h2>
-      <span class="badge ${date.goodWindowCount ? 'good' : 'okay'}"><i></i>${date.goodWindowCount} ${esc(t("Good Windows"))}</span></div>
+      <span class="badge ${date.goodWindowCount ? 'good' : 'okay'}"><i></i>${date.goodWindowCount} ${esc(t("Favorable Windows"))}</span></div>
       <p>${esc(t(date.tithi || 'Tithi unavailable'))} · ${esc(date.nakshatra ? nakshatraName(date.nakshatra) : t('Nakshatra unavailable'))}</p>
       <p>${esc(t("Sunrise"))} ${time(date.sunrise, calendar.location.timezone, clock)} · ${esc(t("Sunset"))} ${time(date.sunset, calendar.location.timezone, clock)}</p>
       ${date.festivals?.length ? `<div class="calendar-detail-festivals">${date.festivals.map(festival => {
@@ -360,7 +360,7 @@ export function profilesView(session, profile, draft, meta, clock, preview, busy
       ${displayFields.map(([field, label]) => `<label>${esc(t(label))}<input type="checkbox" name="${field}" ${draft[field] ? 'checked' : ''}></label>`).join('')}
       <label>${esc(t("Time Format"))}<select name="clock">${option('12', t("12 hour"), clock)}${option('24', t("24 hour"), clock)}</select></label>
     </section></div>
-    <div class="settings-column"><section class="card settings-card"><h2>${esc(t("Good Time Calculation Rules"))}</h2>
+    <div class="settings-column"><section class="card settings-card"><h2>${esc(t("Timing Rules"))}</h2>
       ${rules.map(([field,, label]) => `<fieldset class="rule"><legend>${esc(t(label))}</legend><div class="rule-options">
         ${Object.entries(ruleChoices).map(([value, text]) => `<label><input type="radio" name="${field}" value="${value}" ${draft[field] === value ? 'checked' : ''}><span>${esc(t(text))}</span></label>`).join('')}
       </div></fieldset>`).join('')}
