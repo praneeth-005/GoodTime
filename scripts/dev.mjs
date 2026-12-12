@@ -93,7 +93,7 @@ function startNativePostgres(bin, env) {
   const run = (tool, args, options) => required(join(bin, tool + suffix), args, options);
   const user = env.DB_USER;
   if (!existsSync(join(data, 'PG_VERSION'))) {
-    console.log('Initializing the Goodtime development database.');
+    console.log('Initializing the Astralis development database.');
     const temporary = mkdtempSync(join(runtime, 'init-'));
     const passwordFile = join(temporary, 'password');
     try {
@@ -149,7 +149,7 @@ async function start() {
   }
   mkdirSync(runtime, { recursive: true });
   if (!(await ready(backend))) {
-    console.log('Starting Goodtime API and checking PostgreSQL.');
+    console.log('Starting Astralis API and checking PostgreSQL.');
     const env = { ...process.env, SERVER_ADDRESS: '127.0.0.1', SERVER_PORT: apiPort };
     const home = java21Home();
     if (home) env.JAVA_HOME = home;
@@ -167,14 +167,14 @@ async function start() {
 
   if (!(await ready(frontend))) {
     if (await portOpen(webPort)) {
-      throw new Error(`Port ${webPort} has a frontend without a working Goodtime proxy. Close that process and rerun npm run dev.`);
+      throw new Error(`Port ${webPort} has a frontend without a working Astralis proxy. Close that process and rerun npm run dev.`);
     }
     const vite = service('Vite', process.execPath,
       [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1', '--port', webPort, '--strictPort', ...args],
       { ...process.env, GOODTIME_API_TARGET: backend });
     await waitReady(frontend, vite);
   }
-  console.log(`Goodtime is ready at ${frontend}/`);
+  console.log(`Astralis is ready at ${frontend}/`);
 }
 
 function stop() {
@@ -186,7 +186,7 @@ process.once('SIGTERM', stop);
 try {
   await start();
 } catch (error) {
-  console.error(`Goodtime could not start. ${error.message}`);
+  console.error(`Astralis could not start. ${error.message}`);
   stop();
   process.exitCode = 1;
 }

@@ -55,7 +55,7 @@ export async function requestMobileInstall() {
     } catch { /* Show the browser-menu instructions if the native prompt is unavailable. */ }
   }
   if (installed) return null;
-  showFeedback('Follow the instructions to add Goodtime to your home screen.');
+  showFeedback('Follow the instructions to add Astralis to your home screen.');
   return appleMobile
     ? 'In Safari, tap Share, then Add to Home Screen. If offered, turn on Open as Web App.'
     : 'Open the browser menu and tap Install app or Add to Home screen.';
@@ -69,7 +69,7 @@ window.addEventListener('beforeinstallprompt', event => {
 window.addEventListener('appinstalled', () => {
   pendingInstall = undefined;
   installed = true;
-  showFeedback('Goodtime is being added. Look for it on your home screen.', { showProgress: true });
+  showFeedback('Astralis is being added. Look for it on your home screen.', { showProgress: true });
 });
 standalone.addEventListener('change', updateInstallButtons);
 mobileViewport.addEventListener('change', updateInstallButtons);

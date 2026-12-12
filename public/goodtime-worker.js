@@ -1,4 +1,4 @@
-const offlineCache = 'goodtime-offline-v1';
+const offlineCache = 'goodtime-offline-v2';
 const offlinePath = '/offline.html';
 
 self.addEventListener('install', event => {

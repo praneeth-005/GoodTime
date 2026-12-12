@@ -25,7 +25,7 @@ function eventText(event, clock) {
   const zone = event.timezone || 'UTC';
   const format = instant => `${dateLabel(localDate(zone, new Date(instant)))} · ${timeLabel(instant, zone, clock)}`;
   const schedule = event.date ? [dateLabel(event.date)] : [`${format(event.from)} – ${format(event.to)}`, zone];
-  return ['Goodtime.today', '', event.title, ...schedule, event.location, '', event.description]
+  return ['Astralis', '', event.title, ...schedule, event.location, '', event.description]
     .filter(line => line != null).join('\r\n').trimEnd() + '\r\n';
 }
 
@@ -38,7 +38,7 @@ export function calendarActions(event, clock = '12') {
   });
   const eventKey = [event.title, ...dates, event.location].join('|');
   const eventHash = [...eventKey].reduce((hash, character) => Math.imul(hash, 31) + character.codePointAt(0) | 0, 0);
-  const document = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Goodtime.today//Panchang//EN', 'CALSCALE:GREGORIAN',
+  const document = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Astralis//Panchang//EN', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', `UID:${dates[0]}-${eventHash >>> 0}@goodtime.today`, `DTSTAMP:${calendarInstant(new Date())}`,
     `DTSTART${event.date ? ';VALUE=DATE' : ''}:${dates[0]}`, `DTEND${event.date ? ';VALUE=DATE' : ''}:${dates[1]}`,
     `SUMMARY:${calendarEscape(event.title)}`, `DESCRIPTION:${calendarEscape(event.description)}`,
@@ -61,8 +61,8 @@ export function calendarActions(event, clock = '12') {
   const download = encodeURIComponent(lines.join('\r\n') + '\r\n');
   const readable = encodeURIComponent('\uFEFF' + eventText(event, clock));
   return `<div class="planning-actions">
-    <a class="button primary" download="goodtime-event.txt" href="data:text/plain;charset=utf-8,${readable}">${esc(t('Download event details (.txt)'))}</a>
-    <a class="button soft" download="goodtime.ics" href="data:text/calendar;charset=utf-8,${download}">${esc(t('Download .ics'))}</a>
+    <a class="button primary" download="astralis-event.txt" href="data:text/plain;charset=utf-8,${readable}">${esc(t('Download event details (.txt)'))}</a>
+    <a class="button soft" download="astralis.ics" href="data:text/calendar;charset=utf-8,${download}">${esc(t('Download .ics'))}</a>
     <a class="button soft" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com/calendar/render?${esc(query)}">${esc(t('Add to Google Calendar'))}</a></div>`;
 }
 
@@ -96,7 +96,7 @@ export function summaryText(day, profile, viewerZone, clock) {
     return viewerZone === profile.timezone ? inZone(viewerZone) : `${inZone(profile.timezone)} | ${inZone(viewerZone)}`;
   });
   return [
-    `Goodtime.today · ${t('Daily Muhurat Summary')}`, dateLabel(day.panchang.date), profile.locationLabel,
+    `Astralis · ${t('Daily Muhurat Summary')}`, dateLabel(day.panchang.date), profile.locationLabel,
     viewerZone === profile.timezone ? viewerZone : `${profile.timezone} | ${viewerZone}`,
     rows.length ? t('Good windows') : t('No Good windows'), ...rows,
   ].join('\n');
@@ -134,7 +134,7 @@ export function renderSummaryCard(text) {
 }
 
 export function reminderControls() {
-  return `<p>${esc(t('Get a browser notification before Rahu Kalam or Varjyam while Goodtime is open.'))}</p>
+  return `<p>${esc(t('Get a browser notification before Rahu Kalam or Varjyam while Astralis is open.'))}</p>
     <form class="planning-form" data-form="reminders">
       <label>${esc(t('Notify me before'))}<select name="minutes">
         <option value="5">5 ${esc(t('minutes'))}</option><option value="15" selected>15 ${esc(t('minutes'))}</option><option value="30">30 ${esc(t('minutes'))}</option>

@@ -11,12 +11,14 @@ test.describe('Android installable app', () => {
   test('offers installation and opens an offline connection screen', async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/#home');
-    const install = page.getByRole('banner').getByRole('button', { name: 'Install Goodtime' });
+    await expect(page).toHaveTitle('Astralis · Daily Panchang');
+    await expect(page.getByRole('link', { name: 'Astralis home' })).toHaveText('Astralis');
+    const install = page.getByRole('banner').getByRole('button', { name: 'Install Astralis' });
     await expect(install).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Install Goodtime' })).toHaveCount(0);
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Install Astralis' })).toHaveCount(0);
     const manifestPath = await page.locator('link[rel="manifest"]').getAttribute('href');
     const manifest = await (await page.request.get(manifestPath)).json();
-    expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' });
+    expect(manifest).toMatchObject({ id: '/', name: 'Astralis', short_name: 'Astralis', display: 'standalone', start_url: '/' });
     for (const icon of manifest.icons) {
       const response = await page.request.get(icon.src);
       expect(response.ok()).toBe(true);
@@ -25,21 +27,21 @@ test.describe('Android installable app', () => {
 
     await page.evaluate(() => {
       const prompt = new Event('beforeinstallprompt', { cancelable: true });
-      prompt.prompt = () => new Promise(resolve => { window.finishGoodtimeInstall = resolve; });
+      prompt.prompt = () => new Promise(resolve => { window.finishAstralisInstall = resolve; });
       window.dispatchEvent(prompt);
     });
     await install.click();
     const banner = page.getByRole('banner');
     const status = banner.getByRole('status');
-    const progress = banner.getByRole('progressbar', { name: 'Install Goodtime' });
+    const progress = banner.getByRole('progressbar', { name: 'Install Astralis' });
     await expect(status).toHaveText('Confirm installation in your browser.');
     await expect(progress).toBeVisible();
     await expect(progress).not.toHaveAttribute('value', /.+/);
     await expect(install).toBeDisabled();
-    await page.evaluate(() => window.finishGoodtimeInstall({ outcome: 'accepted' }));
+    await page.evaluate(() => window.finishAstralisInstall({ outcome: 'accepted' }));
     await expect(status).toHaveText('Installation requested. Check your home screen.');
     await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-    await expect(status).toHaveText('Goodtime is being added. Look for it on your home screen.');
+    await expect(status).toHaveText('Astralis is being added. Look for it on your home screen.');
     await expect(install).toBeHidden();
     await expect(progress).toBeVisible();
     await expect(progress).toBeHidden({ timeout: 7_000 });
@@ -48,6 +50,7 @@ test.describe('Android installable app', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
+    await expect(page).toHaveTitle('Astralis · Offline');
     await context.setOffline(false);
     await page.getByRole('link', { name: 'Try again' }).click();
     await expect(page.getByRole('button', { name: 'Continue as guest' })).toBeVisible();
@@ -61,10 +64,10 @@ test.describe('Android installable app', () => {
       window.dispatchEvent(prompt);
     });
     const banner = page.getByRole('banner');
-    await banner.getByRole('button', { name: 'Install Goodtime' }).click();
+    await banner.getByRole('button', { name: 'Install Astralis' }).click();
     await expect(banner.getByRole('status')).toHaveText('Installation canceled.');
     await expect(banner.getByRole('progressbar')).toBeHidden();
-    await expect(banner.getByRole('button', { name: 'Install Goodtime' })).toBeEnabled();
+    await expect(banner.getByRole('button', { name: 'Install Astralis' })).toBeEnabled();
   });
 });
 
@@ -73,7 +76,7 @@ test.describe('iPhone installation', () => {
 
   test('shows the Safari home-screen instructions on a phone-sized screen', async ({ page }) => {
     await page.goto('/');
-    const install = page.getByRole('button', { name: 'Install Goodtime' });
+    const install = page.getByRole('button', { name: 'Install Astralis' });
     await expect(install).toBeInViewport();
     await install.click();
     await expect(page.getByRole('dialog')).toContainText('Add to Home Screen');

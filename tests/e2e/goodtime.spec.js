@@ -38,7 +38,7 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await expect(page.getByRole('dialog')).toContainText('Asia/Kolkata | UTC');
     const summaryDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download summary card' }).click();
-    expect((await summaryDownload).suggestedFilename()).toBe('goodtime-summary.png');
+    expect((await summaryDownload).suggestedFilename()).toBe('astralis-summary.png');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('link', { name: 'Muhurat Finder' }).click();
     await page.getByRole('spinbutton', { name: 'Days to scan' }).fill('7');
@@ -46,10 +46,10 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await expect(page.getByRole('heading', { name: 'Ranked windows' })).toBeVisible();
     const readable = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download event details (.txt)' }).first().click();
-    expect((await readable).suggestedFilename()).toBe('goodtime-event.txt');
+    expect((await readable).suggestedFilename()).toBe('astralis-event.txt');
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download .ics' }).first().click();
-    expect((await download).suggestedFilename()).toBe('goodtime.ics');
+    expect((await download).suggestedFilename()).toBe('astralis.ics');
     await expect(page.getByRole('link', { name: 'Add to Google Calendar' }).first()).toHaveAttribute('href', /calendar\.google\.com/);
     await page.getByRole('link', { name: 'Monthly Calendar' }).click();
     await expect(page.getByRole('heading', { name: 'Festivals This Month' })).toBeVisible({ timeout: 45_000 });
@@ -98,12 +98,12 @@ test('switches UI language and submits contact feedback', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue as guest' }).click();
   await page.route('**/api/v1/contact', async route => {
     expect(route.request().method()).toBe('POST');
-    expect(route.request().postDataJSON()).toEqual({ email: 'visitor@example.com', message: 'Hello Goodtime' });
+    expect(route.request().postDataJSON()).toEqual({ email: 'visitor@example.com', message: 'Hello Astralis' });
     await route.fulfill({ status: 201, json: { id: 1 } });
   });
   await page.getByRole('button', { name: 'Contact', exact: true }).click();
   await page.getByRole('textbox', { name: 'Email address' }).fill('visitor@example.com');
-  await page.getByRole('textbox', { name: 'Message' }).fill('Hello Goodtime');
+  await page.getByRole('textbox', { name: 'Message' }).fill('Hello Astralis');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('Thanks. Your message was sent.')).toBeVisible();
 });

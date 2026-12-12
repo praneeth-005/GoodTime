@@ -1,12 +1,12 @@
-# Goodtime.today
+# Astralis
 
 ## Install on a phone
 
-Open [Goodtime](https://goodtime-seven.vercel.app/) on your phone. On Android, tap **Install Goodtime** or use the browser’s **Install app** menu. On iPhone, open the site in Safari and choose **Share**, then **Add to Home Screen**. Enable **Open as Web App** if Safari offers it.
+Open [Astralis](https://goodtime-seven.vercel.app/) on your phone. On Android, tap **Install Astralis** or use the browser’s **Install app** menu. On iPhone, open the site in Safari and choose **Share**, then **Add to Home Screen**. Enable **Open as Web App** if Safari offers it.
 
 The home-screen app uses the same account and API as the website. Live Panchang data and profiles require a connection. An offline screen gives the user a way to retry after reconnecting.
 
-Goodtime.today has a Vite single-page frontend backed by a Java 21 Spring Boot 3.5 API and PostgreSQL. The frontend reads the active visitor, profiles, location, Panchang, and timing windows through `/api/v1`.
+Astralis has a Vite single-page frontend backed by a Java 21 Spring Boot 3.5 API and PostgreSQL. The frontend reads the active visitor, profiles, location, Panchang, and timing windows through `/api/v1`.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open [Goodtime](http://127.0.0.1:5173/) after the launcher reports that it is ready. The launcher starts PostgreSQL, waits for Spring Boot to confirm the connection, and verifies the frontend proxy. The database stays available between runs and persists its records in `.goodtime/postgres` for native PostgreSQL or in the Compose volume. The launcher uses loopback port 55433 by default for its database. Set `GOODTIME_POSTGRES_PORT` to use another port, or set `DB_URL` to use an existing database. Set `GOODTIME_JAVA_HOME` if Java 21 is installed outside your standard path.
+Open [Astralis](http://127.0.0.1:5173/) after the launcher reports that it is ready. The launcher starts PostgreSQL, waits for Spring Boot to confirm the connection, and verifies the frontend proxy. The database stays available between runs and persists its records in `.goodtime/postgres` for native PostgreSQL or in the Compose volume. The launcher uses loopback port 55433 by default for its database. Set `GOODTIME_POSTGRES_PORT` to use another port, or set `DB_URL` to use an existing database. Set `GOODTIME_JAVA_HOME` if Java 21 is installed outside your standard path.
 
 ### Run services separately
 
@@ -81,7 +81,7 @@ curl "$API/meta/languages"
 curl "$API/meta/nakshatras?lang=te"
 
 curl -H "X-Visitor-Id: $VISITOR_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"email":"review@example.com","message":"Feedback for the Goodtime team."}' "$API/contact"
+  -d '{"email":"review@example.com","message":"Feedback for the Astralis team."}' "$API/contact"
 ```
 
 | Resource | Endpoints |
@@ -106,9 +106,9 @@ All paths in the table are relative to `/api/v1`. Timing calls require a saved p
 
 ## Location data
 
-Goodtime labels coordinates in India using the nearest listed town within 20 km in the detected state, or displays the state. Elsewhere it uses the nearest listed place within 35 km. Remote locations can display coordinates and need an explicit IANA time zone if there is no match. Browser location always supplies the browser’s IANA zone. A visitor can explicitly select Amaravati when declining location permission.
+Astralis labels coordinates in India using the nearest listed town within 20 km in the detected state, or displays the state. Elsewhere it uses the nearest listed place within 35 km. Remote locations can display coordinates and need an explicit IANA time zone if there is no match. Browser location always supplies the browser’s IANA zone. A visitor can explicitly select Amaravati when declining location permission.
 
-The search catalog combines GeoNames `cities500` and `admin1CodesASCII`. It includes Indian aliases and worldwide place names and their ASCII spellings, administrative regions, country codes, coordinates, population, and time zones. The world subset retains places with at least 1,500 residents plus administrative centers and capitals. The dataset is distributed under Creative Commons Attribution 4.0. PostgreSQL caches reverse results by a 0.001° grid and caches successful search queries. Coordinates stay on the Goodtime backend during resolution. [GeoNames data and license](https://download.geonames.org/export/dump/readme.txt)
+The search catalog combines GeoNames `cities500` and `admin1CodesASCII`. It includes Indian aliases and worldwide place names and their ASCII spellings, administrative regions, country codes, coordinates, population, and time zones. The world subset retains places with at least 1,500 residents plus administrative centers and capitals. The dataset is distributed under Creative Commons Attribution 4.0. PostgreSQL caches reverse results by a 0.001° grid and caches successful search queries. Coordinates stay on the Astralis backend during resolution. [GeoNames data and license](https://download.geonames.org/export/dump/readme.txt)
 
 The bundled polygons are adapted from geoBoundaries India ADM1, originally from the DataMeet India community. The app retains state names and polygons and rounds boundary vertices to five decimal places. The dataset is licensed under Creative Commons Attribution 2.5 India. [DataMeet India state boundaries and license](https://projects.datameet.org/maps/states/) · [geoBoundaries source snapshot](https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM1/geoBoundaries-IND-ADM1_simplified.geojson)
 

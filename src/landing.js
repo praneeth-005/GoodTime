@@ -61,7 +61,7 @@ export function landingHeader(brand, auth, installControl = '') {
       </details>`
     : `<a class="landing-button landing-secondary header-dashboard" href="#login">${esc(t("Sign in"))}</a>`;
   return `<header class="landing-header">
-    <a href="#home" aria-label="${esc(t("Goodtime home"))}">${brand('Goodtime.today')}</a>
+    <a href="#home" aria-label="${esc(t("Astralis home"))}">${brand('Astralis')}</a>
     <nav aria-label="${esc(t("Main navigation"))}">
       <a href="#today">${esc(t("Today’s Timings"))}</a><a href="#calendar">${esc(t("Monthly Calendar"))}</a><a href="#finder">${esc(t("Muhurat Finder"))}</a><a href="#profiles">${esc(t("Profiles"))}</a><a href="#guide">${esc(t("Color Guide"))}</a>
     </nav>
@@ -123,8 +123,8 @@ export function landingView(now, clock, timingState) {
       </section>
       <section class="landing-about" aria-labelledby="landing-about-title">
         <div class="landing-about-heading">
-          <h2 id="landing-about-title">${esc(t("Why Goodtime exists"))}</h2>
-          <p>${esc(t("Goodtime makes traditional Panchang timings easier to understand and use when planning your day."))}</p>
+          <h2 id="landing-about-title">${esc(t("Why Astralis exists"))}</h2>
+          <p>${esc(t("Astralis makes traditional Panchang timings easier to understand and use when planning your day."))}</p>
         </div>
         <div class="landing-cards">${cards.map(([glyph, heading, description]) => `<article class="landing-card">
           <span class="landing-card-icon">${icon(glyph)}</span><h3>${esc(t(heading))}</h3><p>${esc(t(description))}</p>

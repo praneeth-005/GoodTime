@@ -84,13 +84,13 @@ const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" prese
 
   return `<div class="login-ambient">
     ${lowPolyBackdrop}
-    <section class="split-card" aria-label="${esc(t("Goodtime sign in"))}">
+    <section class="split-card" aria-label="${esc(t("Astralis sign in"))}">
       <div class="login-art">
         <canvas class="login-canvas" aria-hidden="true"></canvas>
         <div class="login-brand">
           ${brandLogo}
           <div>
-            <div class="login-brand-name">GOODTIME</div>
+            <div class="login-brand-name">ASTRALIS</div>
             <div class="login-brand-sub">${esc(t("PANCHANG & EPHEMERIS"))}</div>
           </div>
         </div>

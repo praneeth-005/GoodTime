@@ -57,7 +57,7 @@ export async function api(path, { method = 'GET', query, body, signal, retry = f
         await wait(1500, signal);
         continue;
       }
-      throw new Error('Goodtime could not reach its server.');
+      throw new Error('Astralis could not reach its server.');
     }
     clearTimeout(timeout);
     signal?.removeEventListener('abort', onCallerAbort);
@@ -70,14 +70,14 @@ export async function api(path, { method = 'GET', query, body, signal, retry = f
   if (response.status === 204) return null;
   const payload = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   if (response.ok && payload === null) {
-    throw new Error('This frontend is not connected to the Goodtime API.');
+    throw new Error('This frontend is not connected to the Astralis API.');
   }
   if (!response.ok) {
     const fieldMessage = Array.isArray(payload?.errors) && payload.errors.length
       ? payload.errors.map(item => `${item.field}: ${item.message}`).join('; ')
       : null;
     throw new Error(response.status >= 500 || !payload
-      ? 'Goodtime’s server or database is unavailable.'
+      ? 'Astralis’s server or database is unavailable.'
       : fieldMessage || payload.detail || 'The server could not complete this request.');
   }
   if (path === '/auth/session' || path === '/auth/google' || path === '/auth/logout') {

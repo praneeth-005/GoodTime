@@ -13,7 +13,7 @@ export function clearReminders() {
 
 export async function enableReminders(profile, date, minutes, selected) {
   if (!globalThis.Notification || !navigator.serviceWorker) {
-    throw new Error('This browser does not support Goodtime notifications.');
+    throw new Error('This browser does not support Astralis notifications.');
   }
   clearReminders();
   controller = new AbortController();

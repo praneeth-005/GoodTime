@@ -7,7 +7,7 @@ export const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 export const option = (value, label, selected) => `<option value="${esc(value)}"${selected === value ? ' selected' : ''}>${esc(label)}</option>`;
 export const button = (action, text, glyph = '', style = 'soft') =>
   `<button type="button" class="button ${style}" data-action="${action}">${glyph ? icon(glyph) : ''}${esc(text)}</button>`;
-export const brand = (name = 'Goodtime.today') => `<span class="brand"><span class="brand-icon">${icon('clock-3')}</span>${name}</span>`;
+export const brand = (name = 'Astralis') => `<span class="brand"><span class="brand-icon">${icon('clock-3')}</span>${name}</span>`;
 export const titleCase = value => String(value ?? '').toLowerCase().split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 export const starName = (code, stars, language) => {
   const star = stars.find(s => s.code === code);
@@ -90,7 +90,7 @@ export function loadingView(view) {
         ${panchangSkeleton}
       </div>`;
   }
-  return `<div role="status" aria-label="${esc(t("Loading from Goodtime"))}"><span class="sr-only">${esc(t("Loading from Goodtime…"))}</span><div aria-hidden="true">${body}</div></div>`;
+  return `<div role="status" aria-label="${esc(t("Loading from Astralis"))}"><span class="sr-only">${esc(t("Loading from Astralis…"))}</span><div aria-hidden="true">${body}</div></div>`;
 }
 
 export function previewLoadingView() {
@@ -333,7 +333,7 @@ export function wizardView(wizard, meta, busy, clock) {
       <div class="progress"><span style="width:${step / 3 * 100}%"></span></div></div>
     <form data-form="wizard">${content}
       <button class="button primary wizard-submit" type="submit" ${busy ? 'disabled' : ''}>${esc(t(busy ? 'Working…' : step === 3 ? 'View My Good Times' : 'Continue'))} ${icon('arrow-right')}</button>
-    </form><a class="wizard-exit" href="#home">${esc(t("Back to Goodtime"))}</a></div></div>`;
+    </form><a class="wizard-exit" href="#home">${esc(t("Back to Astralis"))}</a></div></div>`;
 }
 
 export function profilesView(session, profile, draft, meta, clock, preview, busy, saveMessage = '') {

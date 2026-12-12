@@ -24,7 +24,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 app.innerHTML = `<div class="single-page"><div class="spa-top">${landingHeader(brand, null)}</div>
   <div id="notice" class="notice"></div><main id="main" tabindex="-1"></main>
-  <footer class="workspace landing-footer">${esc(t("Goodtime.today · Daily Panchang and Muhurat"))}</footer></div>`;
+  <footer class="workspace landing-footer">${esc(t("Astralis · Daily Panchang and Muhurat"))}</footer></div>`;
 const topChrome = document.querySelector('.spa-top');
 const footerChrome = document.querySelector('.landing-footer');
 const main = document.querySelector('#main');
@@ -99,8 +99,8 @@ function clearError() {
 
 function render() {
   const installControl = `<div class="install-action" data-install-control hidden>
-    <button type="button" class="button primary" data-mobile-install data-action="install-mobile">${esc(t('Install Goodtime'))}</button>
-    <progress class="install-progress" data-install-progress aria-label="${esc(t('Install Goodtime'))}" hidden></progress>
+    <button type="button" class="button primary" data-mobile-install data-action="install-mobile">${esc(t('Install Astralis'))}</button>
+    <progress class="install-progress" data-install-progress aria-label="${esc(t('Install Astralis'))}" hidden></progress>
     <p class="install-status" data-install-status role="status" aria-atomic="true"></p>
   </div>`;
   document.querySelector('.skip').textContent = t('Skip to content');
@@ -112,7 +112,7 @@ function render() {
   footerChrome.hidden = fullBleedLogin;
   if (!fullBleedLogin) {
     topChrome.innerHTML = landingHeader(brand, auth, installControl);
-    footerChrome.innerHTML = `<span>${esc(t('Goodtime.today · Daily Panchang and Muhurat'))}</span>
+    footerChrome.innerHTML = `<span>${esc(t('Astralis · Daily Panchang and Muhurat'))}</span>
       <div class="footer-links">${Object.entries(information).map(([id, [title]]) => button(id, t(title))).join('')}
       ${button('contact', t('Contact'))}${languagePicker()}</div>`;
   }
@@ -137,8 +137,8 @@ function render() {
   } else {
     if (view === 'onboarding' && wizard && metadata) content = wizardView(wizard, metadata, mutating, clock);
     else if (starting) content = loadingView(view);
-    else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>${esc(t("Goodtime Guide"))}</h2>${colorGuide(metadata.colors)}</section>`;
-    else if (!session) content = `<p class="loading-message">${esc(t("Your Goodtime session is unavailable."))}</p>`;
+    else if (view === 'guide' && metadata) content = `<section class="guide-view"><h2>${esc(t("Astralis Guide"))}</h2>${colorGuide(metadata.colors)}</section>`;
+    else if (!session) content = `<p class="loading-message">${esc(t("Your Astralis session is unavailable."))}</p>`;
     else if (!profile) content = emptyView();
     else if (view === 'finder') content = finderView(finder, profile, clock);
     else if (view === 'profiles' && metadata) {
@@ -378,7 +378,7 @@ async function shareSummary(action) {
     const link = document.createElement('a');
     const url = URL.createObjectURL(await renderSummaryCard(text));
     link.href = url;
-    link.download = 'goodtime-summary.png';
+    link.download = 'astralis-summary.png';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (error) {
@@ -858,7 +858,7 @@ document.addEventListener('click', event => {
   if (action === 'contact') showDialog(t('Contact'), contactMarkup());
   if (action === 'install-mobile') {
     void requestMobileInstall().then(instructions => {
-      if (instructions) showDialog(t('Install Goodtime'), `<p>${esc(t(instructions))}</p>`);
+      if (instructions) showDialog(t('Install Astralis'), `<p>${esc(t(instructions))}</p>`);
     });
   }
   if (action === 'share-summary') showShareSummary();

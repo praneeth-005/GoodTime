@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Goodtime.today",
-  "short_name": "Goodtime",
+  "name": "Astralis",
+  "short_name": "Astralis",
   "description": "Daily Hindu Panchang, Muhurat timings, and festivals for your location.",
   "start_url": "/",
   "scope": "/",
