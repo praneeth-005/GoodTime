@@ -19,7 +19,7 @@ const coordinatesLabel = place => `${place.latitude.toFixed(4)}, ${place.longitu
 export const shortDay = date => dateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' });
 export const monthTitle = month => dateLabel(`${month}-01`, { month: 'long', year: 'numeric' });
 export const badge = status => statuses[status]
-  ? `<span class="badge ${statuses[status][1]}"><i></i>${esc(t(statuses[status][0]))}${suffix ? ' ' + esc(t(suffix.trim())) : ''}</span>` : '';
+  ? `<span class="badge ${statuses[status][1]}"><i></i>${esc(t(statuses[status][0]))}</span>` : '';
 export const time = (instant, zone, clock) => timeLabel(instant, zone, clock);
 
 export function timingExplanation(slot) {
