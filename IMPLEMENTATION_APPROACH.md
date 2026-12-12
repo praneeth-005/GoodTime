@@ -1,6 +1,6 @@
-# Good Time / Bad Time web application
+# Astralis web application
 
-Reference review completed on 6 December 2026. This document covers the observed Goodtime.today workflows and the proposed implementation for a standalone web application.
+Reference review completed on 6 December 2026. This document covers the observed Goodtime.today workflows and the proposed implementation for Astralis.
 
 ## 1. What the reference application does
 

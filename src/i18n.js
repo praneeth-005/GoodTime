@@ -1,5 +1,6 @@
 import messages from './main/resources/i18n/ui.json';
 import stars from './main/resources/geography/nakshatras.json';
+import { readStoredValue } from './storage.js';
 
 export const languages = {
   en: 'English', te: 'తెలుగు', hi: 'हिन्दी', ta: 'தமிழ்', ml: 'മലയാളം', kn: 'ಕನ್ನಡ',
@@ -9,7 +10,7 @@ let language = 'en';
 let selectedLanguage;
 let persistent = false;
 try {
-  selectedLanguage = sessionStorage.getItem('goodtime-ui-language');
+  selectedLanguage = readStoredValue(sessionStorage, 'astralis-ui-language');
   if (Object.hasOwn(languages, selectedLanguage)) language = selectedLanguage;
 } catch { /* Locale selection remains usable without storage. */ }
 
@@ -19,7 +20,7 @@ export function initializeLocale(profileLanguage, signedIn = persistent) {
     persistent = signedIn;
     try {
       const storage = persistent ? localStorage : sessionStorage;
-      selectedLanguage = storage.getItem('goodtime-ui-language');
+      selectedLanguage = readStoredValue(storage, 'astralis-ui-language');
     } catch { selectedLanguage = null; }
   }
   const next = selectedLanguage || profileLanguage;
@@ -32,7 +33,7 @@ export function setLocale(code) {
   initializeLocale();
   try {
     const storage = persistent ? localStorage : sessionStorage;
-    storage.setItem('goodtime-ui-language', language);
+    storage.setItem('astralis-ui-language', language);
   } catch { /* Optional. */ }
 }
 

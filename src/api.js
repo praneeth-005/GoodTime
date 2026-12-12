@@ -1,9 +1,11 @@
+import { readStoredValue } from './storage.js';
+
 const root = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const transientStatuses = new Set([502, 503, 504]);
 const visitorHeader = 'X-Visitor-Id';
-const guestKey = 'goodtime-guest-token';
+const guestKey = 'astralis-guest-token';
 let guestToken;
-try { guestToken = sessionStorage.getItem(guestKey); } catch { /* Optional storage. */ }
+try { guestToken = readStoredValue(sessionStorage, guestKey); } catch { /* Optional storage. */ }
 
 function saveGuestToken(token) {
   guestToken = token;

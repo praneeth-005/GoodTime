@@ -50,7 +50,7 @@ async function ready(base) {
     const response = await fetch(base + '/api/ready', { signal: AbortSignal.timeout(1500) });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return false;
     const data = await response.json();
-    return data.service === 'goodtime' && data.status === 'UP';
+    return data.service === 'astralis' && data.status === 'UP';
   } catch {
     return false;
   }

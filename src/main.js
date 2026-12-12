@@ -12,6 +12,7 @@ import { contactMarkup, information, infoMarkup } from './info.js';
 import { calendarActions, finderView, reminderControls, renderSummaryCard, summaryText } from './planning.js';
 import { clearReminders, enableReminders } from './reminders.js';
 import { requestMobileInstall, updateInstallButtons } from './mobile-install.js';
+import { readStoredValue } from './storage.js';
 import {
   alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
   icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, timingExplanation, wizardView,
@@ -42,9 +43,9 @@ let guestMode = false;
 let authHint = false;
 let cachedGoogleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 try {
-  guestMode = sessionStorage.getItem('goodtime-guest') === '1';
-  authHint = localStorage.getItem('goodtime-auth-hint') === '1';
-  cachedGoogleClientId = localStorage.getItem('goodtime-google-client-id') || cachedGoogleClientId;
+  guestMode = readStoredValue(sessionStorage, 'astralis-guest') === '1';
+  authHint = readStoredValue(localStorage, 'astralis-auth-hint') === '1';
+  cachedGoogleClientId = readStoredValue(localStorage, 'astralis-google-client-id') || cachedGoogleClientId;
 } catch { /* Optional. */ }
 let loading = false;
 let starting = true;
@@ -57,7 +58,7 @@ let finderController;
 function loadClock() {
   try {
     const storage = auth?.authenticated ? localStorage : sessionStorage;
-    clock = storage.getItem('goodtime-clock-format') === '24' ? '24' : '12';
+    clock = readStoredValue(storage, 'astralis-clock-format') === '24' ? '24' : '12';
   } catch { /* Display preference is optional. */ }
 }
 loadClock();
@@ -166,7 +167,7 @@ function render() {
 
 function cachedMetadata() {
   try {
-    const saved = JSON.parse(localStorage.getItem('goodtime-meta-v1') || 'null');
+    const saved = JSON.parse(readStoredValue(localStorage, 'astralis-meta-v1') || 'null');
     if (saved?.languages?.length && saved?.stars?.length && saved?.traditions?.length && saved?.colors?.length) return saved;
   } catch { /* Metadata cache is optional. */ }
   return null;
@@ -177,17 +178,17 @@ async function fetchMetadata() {
     api('/meta/languages'), api('/meta/nakshatras'), api('/meta/traditions'), api('/meta/color-guide'),
   ]);
   const loaded = { languages, stars, traditions, colors };
-  try { localStorage.setItem('goodtime-meta-v1', JSON.stringify(loaded)); } catch { /* Storage quota is optional. */ }
+  try { localStorage.setItem('astralis-meta-v1', JSON.stringify(loaded)); } catch { /* Storage quota is optional. */ }
   return loaded;
 }
 
 function persistAuthHints(loadedAuth) {
   try {
-    if (loadedAuth?.authenticated) localStorage.setItem('goodtime-auth-hint', '1');
-    else localStorage.removeItem('goodtime-auth-hint');
+    if (loadedAuth?.authenticated) localStorage.setItem('astralis-auth-hint', '1');
+    else localStorage.removeItem('astralis-auth-hint');
     if (loadedAuth?.googleClientId) {
       cachedGoogleClientId = loadedAuth.googleClientId;
-      localStorage.setItem('goodtime-google-client-id', loadedAuth.googleClientId);
+      localStorage.setItem('astralis-google-client-id', loadedAuth.googleClientId);
     }
   } catch { /* Optional. */ }
 }
@@ -899,7 +900,7 @@ document.addEventListener('click', event => {
   if (action === 'dismiss-login-notice') { loginNotice = ''; render(); }
   if (action === 'continue-guest') {
     guestMode = true;
-    try { sessionStorage.setItem('goodtime-guest', '1'); } catch { /* Optional. */ }
+    try { sessionStorage.setItem('astralis-guest', '1'); } catch { /* Optional. */ }
     if (!session && !starting) { openView('#home'); void boot(); }
     else openView(activeProfile() ? '#today' : '#home');
   }
@@ -946,7 +947,7 @@ function startGoogleSso() {
         initializeLocale(activeProfile()?.languageCode, true);
         loadClock();
         if (activeProfile()?.languageCode) setLocale(activeProfile().languageCode);
-        try { sessionStorage.removeItem('goodtime-guest'); } catch { /* Optional. */ }
+        try { sessionStorage.removeItem('astralis-guest'); } catch { /* Optional. */ }
         guestMode = false;
         loginBusy = false;
         openView(activeProfile() ? '#today' : '#onboarding');
@@ -1053,7 +1054,7 @@ document.addEventListener('change', event => {
       clock = field.value;
       try {
         const storage = auth?.authenticated ? localStorage : sessionStorage;
-        storage.setItem('goodtime-clock-format', clock);
+        storage.setItem('astralis-clock-format', clock);
       } catch { /* Display preference is optional. */ }
       render();
     }

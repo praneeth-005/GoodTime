@@ -1,6 +1,6 @@
 spring:
   application:
-    name: goodtime-backend
+    name: astralis-backend
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/goodtime_db}
     username: ${DB_USER:goodtime}
@@ -21,10 +21,10 @@ spring:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
-goodtime:
+astralis:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
   secure-cookie: ${SECURE_COOKIE:false}
   google-client-id: ${GOOGLE_CLIENT_ID:}
-  admin-stats-token: ${GOODTIME_ADMIN_STATS_TOKEN:}
+  admin-stats-token: ${ASTRALIS_ADMIN_STATS_TOKEN:${GOODTIME_ADMIN_STATS_TOKEN:}}
 server:
   forward-headers-strategy: native

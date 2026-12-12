@@ -122,7 +122,7 @@ The footer includes **Contact**, **About**, **FAQ**, **Privacy**, and the interf
 
 ## Production operations
 
-- `GET /api/ready` checks database readiness. Configure a high-entropy `GOODTIME_ADMIN_STATS_TOKEN` as a server secret to enable `GET /api/admin/stats`. Send the token in the `Authorization: Bearer <token>` header. The endpoint returns aggregate visitor and Google account counts and Panchang cache size, hits, misses, and hit rate. The hit counters reset when the API process restarts.
+- `GET /api/ready` checks database readiness. Configure a high-entropy `ASTRALIS_ADMIN_STATS_TOKEN` as a server secret to enable `GET /api/admin/stats`. Send the token in the `Authorization: Bearer <token>` header. The endpoint returns aggregate visitor and Google account counts and Panchang cache size, hits, misses, and hit rate. The hit counters reset when the API process restarts.
 - Each API instance enforces per-minute IP and visitor limits for contact, place search, Google sign-in, and the finder. Clients get HTTP 429 with `Retry-After` when either quota is exhausted. The IP limit uses the address resolved by the server’s trusted proxy configuration. Verify proxy forwarding before scaling or changing the ingress.
 - `fly.toml` disables Fly Proxy autostop for `goodtime-api`. Always-on service still depends on the Fly organization’s billing and resource limits. A Fly organization admin can manage payment methods in its billing dashboard. [Fly autostop settings](https://fly.io/docs/launch/autostop-autostart/) · [Fly billing dashboard](https://fly.io/dashboard/personal/billing)
 

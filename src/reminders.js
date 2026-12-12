@@ -19,7 +19,7 @@ export async function enableReminders(profile, date, minutes, selected) {
   controller = new AbortController();
   const { signal } = controller;
   if (await Notification.requestPermission() !== 'granted') throw new Error('Notification permission was not granted.');
-  const registration = await navigator.serviceWorker.register('/goodtime-worker.js');
+  const registration = await navigator.serviceWorker.register('/astralis-worker.js');
   const ready = await navigator.serviceWorker.ready;
   if (registration.scope !== ready.scope) throw new Error('Could not start browser notifications.');
   const result = await api('/muhurat/timeline', {
@@ -37,7 +37,7 @@ export async function enableReminders(profile, date, minutes, selected) {
     const timer = setTimeout(() => {
       timers.delete(timer);
       if (!signal.aborted && Date.now() < start) {
-        void ready.showNotification(t(factors[period.factor]), { body: profile.locationLabel, tag: `goodtime-${period.factor}-${period.from}` })
+        void ready.showNotification(t(factors[period.factor]), { body: profile.locationLabel, tag: `astralis-${period.factor}-${period.from}` })
           .catch(() => {});
       }
     }, delay);

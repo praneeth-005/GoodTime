@@ -75,7 +75,7 @@ standalone.addEventListener('change', updateInstallButtons);
 mobileViewport.addEventListener('change', updateInstallButtons);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/goodtime-worker.js').catch(() => {
+  navigator.serviceWorker.register('/astralis-worker.js').catch(() => {
     // The site can still be used online if the browser blocks service workers.
   });
 }

@@ -39,7 +39,7 @@ export function calendarActions(event, clock = '12') {
   const eventKey = [event.title, ...dates, event.location].join('|');
   const eventHash = [...eventKey].reduce((hash, character) => Math.imul(hash, 31) + character.codePointAt(0) | 0, 0);
   const document = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Astralis//Panchang//EN', 'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT', `UID:${dates[0]}-${eventHash >>> 0}@goodtime.today`, `DTSTAMP:${calendarInstant(new Date())}`,
+    'BEGIN:VEVENT', `UID:${dates[0]}-${eventHash >>> 0}@astralis-panchang.vercel.app`, `DTSTAMP:${calendarInstant(new Date())}`,
     `DTSTART${event.date ? ';VALUE=DATE' : ''}:${dates[0]}`, `DTEND${event.date ? ';VALUE=DATE' : ''}:${dates[1]}`,
     `SUMMARY:${calendarEscape(event.title)}`, `DESCRIPTION:${calendarEscape(event.description)}`,
     `LOCATION:${calendarEscape(event.location)}`, 'END:VEVENT', 'END:VCALENDAR'];
