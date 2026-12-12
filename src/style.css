@@ -348,7 +348,10 @@ dialog .button { justify-self: start; }
 .ui-language { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
 .ui-language select { min-width: 6.5rem; padding: .35rem .5rem; }
 .login-language { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-bottom: 1rem; }
-[data-mobile-install][hidden] { display: none; }
+[data-install-control][hidden], [data-mobile-install][hidden] { display: none; }
+.install-action { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.install-status { max-width: 13rem; color: #694416; font-size: .75rem; text-align: end; }
+.install-status:not(:empty) { margin-top: .25rem; }
 .single-page {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }

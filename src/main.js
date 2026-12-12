@@ -98,7 +98,10 @@ function clearError() {
 }
 
 function render() {
-  const installControl = `<button type="button" class="button primary" data-mobile-install data-action="install-mobile" hidden>${esc(t('Install Goodtime'))}</button>`;
+  const installControl = `<div class="install-action" data-install-control hidden>
+    <button type="button" class="button primary" data-mobile-install data-action="install-mobile">${esc(t('Install Goodtime'))}</button>
+    <p class="install-status" data-install-status role="status" aria-atomic="true"></p>
+  </div>`;
   document.querySelector('.skip').textContent = t('Skip to content');
   const { view } = route();
   const profile = activeProfile();

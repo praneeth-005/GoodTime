@@ -25,11 +25,18 @@ test.describe('Android installable app', () => {
 
     await page.evaluate(() => {
       const prompt = new Event('beforeinstallprompt', { cancelable: true });
-      prompt.prompt = () => { document.documentElement.dataset.installPrompted = 'true'; };
+      prompt.prompt = () => new Promise(resolve => { window.finishGoodtimeInstall = resolve; });
       window.dispatchEvent(prompt);
     });
     await install.click();
-    await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
+    const status = page.getByRole('banner').getByRole('status');
+    await expect(status).toHaveText('Confirm installation in your browser.');
+    await expect(install).toBeDisabled();
+    await page.evaluate(() => window.finishGoodtimeInstall({ outcome: 'accepted' }));
+    await expect(status).toHaveText('Installation requested. Check your home screen.');
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await expect(status).toHaveText('Goodtime is being added. Look for it on your home screen.');
+    await expect(install).toBeHidden();
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     await context.setOffline(true);
     await page.reload();
@@ -37,6 +44,19 @@ test.describe('Android installable app', () => {
     await context.setOffline(false);
     await page.getByRole('link', { name: 'Try again' }).click();
     await expect(page.getByRole('button', { name: 'Continue as guest' })).toBeVisible();
+  });
+
+  test('shows when the browser installation prompt is canceled', async ({ page }) => {
+    await page.goto('/#home');
+    await page.evaluate(() => {
+      const prompt = new Event('beforeinstallprompt', { cancelable: true });
+      prompt.prompt = async () => ({ outcome: 'dismissed' });
+      window.dispatchEvent(prompt);
+    });
+    const banner = page.getByRole('banner');
+    await banner.getByRole('button', { name: 'Install Goodtime' }).click();
+    await expect(banner.getByRole('status')).toHaveText('Installation canceled.');
+    await expect(banner.getByRole('button', { name: 'Install Goodtime' })).toBeEnabled();
   });
 });
 
