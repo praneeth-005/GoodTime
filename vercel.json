@@ -1,6 +1,12 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "goodtime-seven.vercel.app" }],
+      "destination": "https://astralis-panchang.vercel.app/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "goodtime-seven.vercel.app" }],
       "destination": "https://astralis-panchang.vercel.app/:path*",
