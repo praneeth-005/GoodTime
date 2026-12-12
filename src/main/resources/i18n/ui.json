@@ -2196,6 +2196,45 @@
     "ta": "இந்திரன்",
     "te": "ఇంద్రుడు"
   },
+  "In Safari, tap Share, then Add to Home Screen. If offered, turn on Open as Web App.": {
+    "as": "Safari-ত Share টিপি Add to Home Screen বাছক। দেখুৱালে Open as Web App অন কৰক।",
+    "bn": "Safari-তে Share ট্যাপ করে Add to Home Screen বেছে নিন। দেখালে Open as Web App চালু করুন।",
+    "gu": "Safariમાં Share પર ટેપ કરો, પછી Add to Home Screen પસંદ કરો. દેખાય તો Open as Web App ચાલુ કરો.",
+    "hi": "Safari में Share पर टैप करें, फिर Add to Home Screen चुनें। विकल्प दिखे तो Open as Web App चालू करें।",
+    "kn": "Safari ನಲ್ಲಿ Share ಟ್ಯಾಪ್ ಮಾಡಿ, ನಂತರ Add to Home Screen ಆಯ್ಕೆ ಮಾಡಿ. ಕಂಡರೆ Open as Web App ಆನ್ ಮಾಡಿ.",
+    "ml": "Safari-യിൽ Share ടാപ്പ് ചെയ്ത് Add to Home Screen തിരഞ്ഞെടുക്കുക. കാണുന്നെങ്കിൽ Open as Web App ഓൺ ചെയ്യുക.",
+    "mr": "Safari मध्ये Share वर टॅप करा, नंतर Add to Home Screen निवडा. पर्याय दिसल्यास Open as Web App सुरू करा.",
+    "ne": "Safari मा Share थिचेर Add to Home Screen छान्नुहोस्। विकल्प देखिए Open as Web App खोल्नुहोस्।",
+    "or": "Safariରେ Share ଟ୍ୟାପ୍ କରି Add to Home Screen ବାଛନ୍ତୁ। ଦେଖାଗଲେ Open as Web App ଚାଲୁ କରନ୍ତୁ।",
+    "ta": "Safari-இல் Share என்பதைத் தட்டி Add to Home Screen என்பதைத் தேர்ந்தெடுக்கவும். இருந்தால் Open as Web App என்பதை இயக்கவும்.",
+    "te": "Safariలో Share నొక్కి, Add to Home Screen ఎంచుకోండి. కనిపిస్తే Open as Web App ఆన్ చేయండి."
+  },
+  "Install Goodtime": {
+    "as": "Goodtime ইনষ্টল কৰক",
+    "bn": "Goodtime ইনস্টল করুন",
+    "gu": "Goodtime ઇન્સ્ટોલ કરો",
+    "hi": "Goodtime इंस्टॉल करें",
+    "kn": "Goodtime ಸ್ಥಾಪಿಸಿ",
+    "ml": "Goodtime ഇൻസ്റ്റാൾ ചെയ്യുക",
+    "mr": "Goodtime इंस्टॉल करा",
+    "ne": "Goodtime स्थापना गर्नुहोस्",
+    "or": "Goodtime ଇନଷ୍ଟଲ୍ କରନ୍ତୁ",
+    "ta": "Goodtime-ஐ நிறுவவும்",
+    "te": "Goodtime ఇన్‌స్టాల్ చేయండి"
+  },
+  "Open the browser menu and tap Install app or Add to Home screen.": {
+    "as": "ব্ৰাউজাৰৰ মেনু খুলি Install app বা Add to Home screen টিপক।",
+    "bn": "ব্রাউজারের মেনু খুলে Install app বা Add to Home screen ট্যাপ করুন।",
+    "gu": "બ્રાઉઝર મેનૂ ખોલો અને Install app અથવા Add to Home screen પર ટેપ કરો.",
+    "hi": "ब्राउज़र का मेनू खोलें और Install app या Add to Home screen पर टैप करें।",
+    "kn": "ಬ್ರೌಸರ್ ಮೆನು ತೆರೆದು Install app ಅಥವಾ Add to Home screen ಟ್ಯಾಪ್ ಮಾಡಿ.",
+    "ml": "ബ്രൗസർ മെനു തുറന്ന് Install app അല്ലെങ്കിൽ Add to Home screen ടാപ്പ് ചെയ്യുക.",
+    "mr": "ब्राउझर मेनू उघडा आणि Install app किंवा Add to Home screen वर टॅप करा.",
+    "ne": "ब्राउजर मेनु खोलेर Install app वा Add to Home screen थिच्नुहोस्।",
+    "or": "ବ୍ରାଉଜର ମେନୁ ଖୋଲି Install app କିମ୍ବା Add to Home screen ଟ୍ୟାପ୍ କରନ୍ତୁ।",
+    "ta": "உலாவி மெனுவைத் திறந்து Install app அல்லது Add to Home screen என்பதைத் தட்டவும்.",
+    "te": "బ్రౌజర్ మెనూ తెరిచి Install app లేదా Add to Home screen నొక్కండి."
+  },
   "Info": {
     "as": "তথ্য",
     "bn": "তথ্য",

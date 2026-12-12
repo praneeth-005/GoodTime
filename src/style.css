@@ -347,7 +347,11 @@ dialog .button { justify-self: start; }
 .landing-footer[hidden] { display: none; }
 .ui-language { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
 .ui-language select { min-width: 6.5rem; padding: .35rem .5rem; }
-.login-language { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.login-language { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-bottom: 1rem; }
+[data-mobile-install][hidden] { display: none; }
+.single-page {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 .contact-form, .summary-editor { display: grid; gap: .75rem; }
 .contact-form textarea { width: 100%; resize: vertical; padding: .75rem; border: 1px solid #ded8cc; border-radius: .55rem; font: inherit; }
 .contact-form button { justify-self: start; }

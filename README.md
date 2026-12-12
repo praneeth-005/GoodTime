@@ -1,5 +1,11 @@
 # Goodtime.today
 
+## Install on a phone
+
+Open [Goodtime](https://goodtime-seven.vercel.app/) on your phone. On Android, tap **Install Goodtime** or use the browser’s **Install app** menu. On iPhone, open the site in Safari and choose **Share**, then **Add to Home Screen**. Enable **Open as Web App** if Safari offers it.
+
+The home-screen app uses the same account and API as the website. Live Panchang data and profiles require a connection. An offline screen gives the user a way to retry after reconnecting.
+
 Goodtime.today has a Vite single-page frontend backed by a Java 21 Spring Boot 3.5 API and PostgreSQL. The frontend reads the active visitor, profiles, location, Panchang, and timing windows through `/api/v1`.
 
 ## Run locally

@@ -17,7 +17,7 @@ const brandLogo = `<svg class="login-brand-mark" viewBox="0 0 36 36" aria-hidden
   <path d="M18 18 L2 18 A16 16 0 0 1 18 2 Z" fill="#D97706"/>
 </svg>`;
 
-export function loginView({ auth, busy, error, notice, keepSignedIn }) {
+export function loginView({ auth, busy, error, notice, keepSignedIn, installControl }) {
   const user = auth?.user;
 
   const rightPanel = user
@@ -96,7 +96,7 @@ const lowPolyBackdrop = `<svg class="login-bg-poly" viewBox="0 0 1440 900" prese
         </div>
       </div>
       <div class="login-panel">
-        <div class="login-language">${languagePicker()}</div>
+        <div class="login-language">${installControl}${languagePicker()}</div>
         ${rightPanel}
       </div>
     </section>

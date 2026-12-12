@@ -11,6 +11,7 @@ import { initializeLocale, languagePicker, locale, setLocale, t } from './i18n.j
 import { contactMarkup, information, infoMarkup } from './info.js';
 import { calendarActions, finderView, reminderControls, renderSummaryCard, summaryText } from './planning.js';
 import { clearReminders, enableReminders } from './reminders.js';
+import { requestMobileInstall, updateInstallButtons } from './mobile-install.js';
 import {
   alertView, badge, brand, button, calendarView, citySearchResults, colorGuide, dashboard, emptyView, esc,
   icon, loadingView, locationControls, panchangCard, previewLoadingView, previewView, profilesView, range, timingExplanation, wizardView,
@@ -97,6 +98,7 @@ function clearError() {
 }
 
 function render() {
+  const installControl = `<button type="button" class="button soft" data-mobile-install data-action="install-mobile" hidden>${esc(t('Install Goodtime'))}</button>`;
   document.querySelector('.skip').textContent = t('Skip to content');
   const { view } = route();
   const profile = activeProfile();
@@ -108,21 +110,21 @@ function render() {
     topChrome.innerHTML = landingHeader(brand, auth);
     footerChrome.innerHTML = `<span>${esc(t('Goodtime.today · Daily Panchang and Muhurat'))}</span>
       <div class="footer-links">${Object.entries(information).map(([id, [title]]) => button(id, t(title))).join('')}
-      ${button('contact', t('Contact'))}${languagePicker()}</div>`;
+      ${button('contact', t('Contact'))}${installControl}${languagePicker()}</div>`;
   }
   let content = '';
   if (fullBleedLogin) {
     const existingCanvas = main.querySelector('.login-canvas');
     const existingSplit = main.querySelector('.split-card');
     if (existingCanvas && existingSplit && !auth?.authenticated) {
-      const nextHtml = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn });
+      const nextHtml = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, installControl });
       const parser = new DOMParser();
       const doc = parser.parseFromString(nextHtml, 'text/html');
       const nextPanel = doc.querySelector('.login-panel');
       const curPanel = main.querySelector('.login-panel');
       if (nextPanel && curPanel) curPanel.replaceWith(nextPanel);
     } else {
-      main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn });
+      main.innerHTML = loginView({ auth, busy: loginBusy, error: loginError, notice: loginNotice, keepSignedIn, installControl });
       mountLoginCanvas(main.querySelector('.login-canvas'));
     }
   } else if (view === 'home') {
@@ -154,6 +156,7 @@ function render() {
     else link.removeAttribute('aria-current');
   });
   paintIcons();
+  updateInstallButtons();
   tick(false);
 }
 
@@ -849,6 +852,11 @@ document.addEventListener('click', event => {
   }
   if (information[action]) showDialog(t(information[action][0]), infoMarkup(action));
   if (action === 'contact') showDialog(t('Contact'), contactMarkup());
+  if (action === 'install-mobile') {
+    void requestMobileInstall().then(instructions => {
+      if (instructions) showDialog(t('Install Goodtime'), `<p>${esc(t(instructions))}</p>`);
+    });
+  }
   if (action === 'share-summary') showShareSummary();
   if (action === 'copy-summary' || action === 'download-summary') void shareSummary(action);
   if (action === 'reminders') showDialog(t('Browser reminders'), reminderControls());
