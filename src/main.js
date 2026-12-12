@@ -98,7 +98,7 @@ function clearError() {
 }
 
 function render() {
-  const installControl = `<button type="button" class="button soft" data-mobile-install data-action="install-mobile" hidden>${esc(t('Install Goodtime'))}</button>`;
+  const installControl = `<button type="button" class="button primary" data-mobile-install data-action="install-mobile" hidden>${esc(t('Install Goodtime'))}</button>`;
   document.querySelector('.skip').textContent = t('Skip to content');
   const { view } = route();
   const profile = activeProfile();
@@ -107,10 +107,10 @@ function render() {
   topChrome.hidden = fullBleedLogin;
   footerChrome.hidden = fullBleedLogin;
   if (!fullBleedLogin) {
-    topChrome.innerHTML = landingHeader(brand, auth);
+    topChrome.innerHTML = landingHeader(brand, auth, installControl);
     footerChrome.innerHTML = `<span>${esc(t('Goodtime.today · Daily Panchang and Muhurat'))}</span>
       <div class="footer-links">${Object.entries(information).map(([id, [title]]) => button(id, t(title))).join('')}
-      ${button('contact', t('Contact'))}${installControl}${languagePicker()}</div>`;
+      ${button('contact', t('Contact'))}${languagePicker()}</div>`;
   }
   let content = '';
   if (fullBleedLogin) {

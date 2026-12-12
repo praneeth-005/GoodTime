@@ -23,7 +23,7 @@
 }
 
 .landing-header .brand { font-size: 21px; }
-.landing-header nav { display: flex; gap: 20px; align-items: center; margin-left: auto; }
+.landing-header nav { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; margin-left: auto; }
 .landing-header nav a { color: #50473d; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .landing-header nav a:hover { color: #9b4e00; text-decoration: underline; text-underline-offset: 4px; }
 .landing-header nav a[aria-current="page"] { color: #925007; text-decoration: underline; text-underline-offset: 4px; }
@@ -47,6 +47,8 @@
 .landing-secondary { background: #fffefc; border-color: #e8e2d9; }
 .landing-secondary:hover { background: #fff2d8; border-color: #e0b97f; }
 .header-dashboard { min-height: 36px; font-size: 12px; padding-inline: 14px; white-space: nowrap; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.header-actions [data-mobile-install] { min-height: 36px; border-radius: 999px; text-align: center; }
 
 .landing-hero {
   display: grid;
@@ -200,11 +202,12 @@
 
 @media (max-width: 680px) {
   .single-page { --landing-width: calc(100% - 32px); }
-  .landing-header { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding-block: 9px; }
+  .landing-header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; padding-block: 9px; }
   .landing-header .brand { font-size: 18px; }
   .landing-header nav { grid-column: 1 / -1; grid-row: 2; margin: 0; gap: 7px 14px; flex-wrap: wrap; }
   .landing-header nav a { padding-block: 5px; font-size: 12px; }
-  .header-dashboard, .account-menu { grid-area: 1 / 2; justify-self: end; min-height: 36px; }
+  .header-actions { grid-area: 1 / 2; }
+  .header-actions .header-auth-pill span { max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: auto; padding-block: 39px 30px; }
   .landing-intro h1 { font-size: clamp(37px, 9.5vw, 51px); }
   .landing-description { margin-top: 12px; }

@@ -40,7 +40,7 @@ function timingCards(now, clock) {
   </figure>`;
 }
 
-export function landingHeader(brand, auth) {
+export function landingHeader(brand, auth, installControl = '') {
   const user = auth?.authenticated ? auth.user : null;
   const accountAction = user
     ? `<details class="account-menu">
@@ -65,7 +65,7 @@ export function landingHeader(brand, auth) {
     <nav aria-label="${esc(t("Main navigation"))}">
       <a href="#today">${esc(t("Today’s Timings"))}</a><a href="#calendar">${esc(t("Monthly Calendar"))}</a><a href="#finder">${esc(t("Muhurat Finder"))}</a><a href="#profiles">${esc(t("Profiles"))}</a><a href="#guide">${esc(t("Color Guide"))}</a>
     </nav>
-    ${accountAction}
+    <div class="header-actions">${installControl}${accountAction}</div>
   </header>`;
 }
 

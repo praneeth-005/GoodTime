@@ -9,8 +9,11 @@ test.describe('Android installable app', () => {
   test.use(mobileOptions('Pixel 7'));
 
   test('offers installation and opens an offline connection screen', async ({ page, context }) => {
-    await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Install Goodtime' })).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/#home');
+    const install = page.getByRole('banner').getByRole('button', { name: 'Install Goodtime' });
+    await expect(install).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Install Goodtime' })).toHaveCount(0);
     const manifestPath = await page.locator('link[rel="manifest"]').getAttribute('href');
     const manifest = await (await page.request.get(manifestPath)).json();
     expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' });
@@ -25,7 +28,7 @@ test.describe('Android installable app', () => {
       prompt.prompt = () => { document.documentElement.dataset.installPrompted = 'true'; };
       window.dispatchEvent(prompt);
     });
-    await page.getByRole('button', { name: 'Install Goodtime' }).click();
+    await install.click();
     await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     await context.setOffline(true);
@@ -42,7 +45,9 @@ test.describe('iPhone installation', () => {
 
   test('shows the Safari home-screen instructions on a phone-sized screen', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Install Goodtime' }).click();
+    const install = page.getByRole('button', { name: 'Install Goodtime' });
+    await expect(install).toBeInViewport();
+    await install.click();
     await expect(page.getByRole('dialog')).toContainText('Add to Home Screen');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
