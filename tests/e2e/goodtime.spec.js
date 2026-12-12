@@ -58,7 +58,7 @@ test('navigates between SPA views, ranks windows, exports events and shares loca
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('[data-calendar-month]').fill('2028-10');
     await expect(page.getByRole('heading', { name: 'October 2028' })).toBeVisible({ timeout: 45_000 });
-    await expect(page.getByRole('button', { name: /Diwali/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Diwali\b/ })).toBeVisible();
   } finally {
     await page.request.delete('/api/v1/profiles/' + id, { headers });
   }
