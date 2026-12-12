@@ -2,7 +2,7 @@
 
 ## Install on a phone
 
-Open [Astralis](https://goodtime-seven.vercel.app/) on your phone. On Android, tap **Install Astralis** or use the browser’s **Install app** menu. On iPhone, open the site in Safari and choose **Share**, then **Add to Home Screen**. Enable **Open as Web App** if Safari offers it.
+Open [Astralis](https://astralis-panchang.vercel.app/) on your phone. On Android, tap **Install Astralis** or use the browser’s **Install app** menu. On iPhone, open the site in Safari and choose **Share**, then **Add to Home Screen**. Enable **Open as Web App** if Safari offers it.
 
 The home-screen app uses the same account and API as the website. Live Panchang data and profiles require a connection. An offline screen gives the user a way to retry after reconnecting.
 
